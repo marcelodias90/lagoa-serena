@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Perfil {
+  SECRETARIA
+  EDITOR
+  JORNALISTA
+}
+
+enum TipoPauta {
+  EVENTO
+  INFORMATIVO
+}
+
+enum StatusPauta {
+  ENVIADA
+  EM_ANALISE
+  DEVOLVIDA
+  ACEITA
+  PUBLICADA
+  ARQUIVADA
+}
+
+enum TipoEventoPauta {
+  CRIADA
+  ANALISE_INICIADA
+  DEVOLVIDA
+  RESPONDIDA
+  ACEITA
+  REATRIBUIDA
+  PUBLICADA
+  ARQUIVADA
+}
+
+model Secretaria {
+  id       String    @id @default(cuid())
+  nome     String    @unique
+  usuarios Usuario[]
+  pautas   Pauta[]
+}
+
+model Usuario {
+  id           String      @id @default(cuid())
+  nome         String
+  email        String      @unique
+  senhaHash    String
+  perfil       Perfil
+  secretariaId String?
+  secretaria   Secretaria? @relation(fields: [secretariaId], references: [id])
+
+  pautasCriadas  Pauta[]       @relation("CriadoPor")
+  pautasAtribuidas Pauta[]     @relation("Jornalista")
+  eventos        PautaEvento[]
+}
+
+model Feriado {
+  id        String   @id @default(cuid())
+  data      DateTime @unique @db.Date
+  descricao String
+}
+
+model Pauta {
+  id                    String      @id @default(cuid())
+  secretariaId          String
+  criadoPorId           String
+  tipo                  TipoPauta
+  titulo                String
+  descricao             String      @db.Text
+  dataEvento            DateTime?   @db.Date
+  horaEvento            String?
+  local                 String
+  portaVozNome          String
+  portaVozTelefone      String
+  status                StatusPauta @default(ENVIADA)
+  jornalistaId          String?
+  linkPublicado         String?
+  motivoArquivamento    String?
+  foraAntecedencia      Boolean     @default(false)
+  justificativaUrgencia String?
+  enviadaEm             DateTime    @default(now())
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  secretaria Secretaria    @relation(fields: [secretariaId], references: [id])
+  criadoPor  Usuario       @relation("CriadoPor", fields: [criadoPorId], references: [id])
+  jornalista Usuario?      @relation("Jornalista", fields: [jornalistaId], references: [id])
+  eventos    PautaEvento[]
+
+  @@index([secretariaId, status])
+  @@index([status])
+  @@index([jornalistaId])
+  @@index([dataEvento])
+}
+
+model PautaEvento {
+  id         String          @id @default(cuid())
+  pautaId    String
+  tipo       TipoEventoPauta
+  deStatus   StatusPauta?
+  paraStatus StatusPauta
+  autorId    String
+  observacao String?         @db.Text
+  createdAt  DateTime        @default(now())
+
+  pauta Pauta   @relation(fields: [pautaId], references: [id], onDelete: Cascade)
+  autor Usuario @relation(fields: [autorId], references: [id])
+
+  @@index([pautaId, createdAt])
+}
