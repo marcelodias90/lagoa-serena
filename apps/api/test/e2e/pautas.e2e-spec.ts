@@ -108,6 +108,23 @@ describe('Pautas (e2e)', () => {
       expect(pauta.foraAntecedencia).toBe(true);
     });
 
+    it('consulta de antecedência usa a mesma regra da criação', async () => {
+      const amanha = somarDias(hojeSaoPaulo(), 1);
+      const longe = somarDias(hojeSaoPaulo(), 60);
+      const perto = await como('saude')
+        .get(`/prazos/antecedencia?dataEvento=${amanha}`)
+        .expect(200);
+      expect(perto.body).toMatchObject({ minimo: 5, foraAntecedencia: true });
+      expect(perto.body.diasUteis).toBeLessThan(5);
+      const ok = await como('saude')
+        .get(`/prazos/antecedencia?dataEvento=${longe}`)
+        .expect(200);
+      expect(ok.body.foraAntecedencia).toBe(false);
+      await como('saude')
+        .get('/prazos/antecedencia?dataEvento=2026-02-30')
+        .expect(400);
+    });
+
     it('recusa texto de modelo não preenchido', async () => {
       const res = await como('saude')
         .post('/pautas', pautaValida({ local: '[local do evento]' }))

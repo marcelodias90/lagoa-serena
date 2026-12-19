@@ -227,3 +227,21 @@ export interface RelatorioMensal {
   })[];
   total: LinhaRelatorio;
 }
+
+// ---------- Prazos ----------
+
+// Consulta usada pelo formulário para avisar, em tempo real, que o evento
+// está a menos de 5 dias úteis. A regra continua só no servidor.
+export const antecedenciaQuerySchema = z.object({
+  dataEvento: z
+    .string({ error: 'Informe a data do evento' })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida')
+    .refine(dataExiste, 'Data inválida'),
+});
+export type AntecedenciaQuery = z.infer<typeof antecedenciaQuerySchema>;
+
+export interface Antecedencia {
+  diasUteis: number;
+  minimo: number;
+  foraAntecedencia: boolean;
+}

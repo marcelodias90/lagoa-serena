@@ -1,7 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DataISO, Feriados, dataDoBanco } from './datas.js';
+import type { Antecedencia } from '@lagoa/shared';
 import {
+  DataISO,
+  Feriados,
+  dataDoBanco,
+  dataSaoPaulo,
+  diasUteisDecorridos,
+} from './datas.js';
+import {
+  ANTECEDENCIA_MINIMA_DIAS_UTEIS,
   EventoSla,
   ResultadoSla,
   calcularTempoSecom,
@@ -47,6 +55,24 @@ export class PrazosService {
       dataEvento,
       await this.feriados(),
     );
+  }
+
+  // Mesma regra usada ao criar a pauta, exposta para o aviso do formulário.
+  async antecedencia(
+    dataEvento: DataISO,
+    agora = new Date(),
+  ): Promise<Antecedencia> {
+    const feriados = await this.feriados();
+    return {
+      diasUteis: diasUteisDecorridos(dataSaoPaulo(agora), dataEvento, feriados),
+      minimo: ANTECEDENCIA_MINIMA_DIAS_UTEIS,
+      foraAntecedencia: estaForaDaAntecedencia(
+        'EVENTO',
+        agora,
+        dataEvento,
+        feriados,
+      ),
+    };
   }
 
   async tempoSecom(
