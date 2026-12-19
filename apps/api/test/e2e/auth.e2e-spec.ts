@@ -100,6 +100,27 @@ describe('Auth (e2e)', () => {
     await rota().set('Cookie', editor).expect(200);
   });
 
+  it('mensagens padrão saem em português', async () => {
+    const semLogin = await request(app.getHttpServer())
+      .get('/auth/me')
+      .expect(401);
+    expect(semLogin.body.message).toBe('Faça login para continuar.');
+
+    const csrf = await request(app.getHttpServer())
+      .post('/auth/login')
+      .set('Origin', 'https://malicioso.example')
+      .set('Sec-Fetch-Site', 'cross-site')
+      .send({ email: 'saude@lagoa.test', senha: 'senha123' })
+      .expect(403);
+    expect(csrf.body.message).toMatch(/bloqueada por segurança/);
+
+    const rotaInexistente = await request(app.getHttpServer())
+      .get('/nao-existe')
+      .set('Cookie', cookieDe(await login('editor@secom.test')))
+      .expect(404);
+    expect(rotaInexistente.body.message).toBe('Recurso não encontrado.');
+  });
+
   it('logout apaga o cookie', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/logout')
