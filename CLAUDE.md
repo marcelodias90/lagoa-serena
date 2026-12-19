@@ -125,6 +125,8 @@ Depois de alterar `packages/shared`, rodar `pnpm build` nele (ou `pnpm dev` em w
 
 **Seed (`pnpm prisma db seed`, já executado com sucesso):** 12 secretarias, usuários de teste, feriados 2026 e 2027 incluindo 14/09 (as datas de 2027 vieram de memória e merecem conferência). Senha de todos: `senha123`.
 
+**Seed de demonstração (`pnpm seed:demo` em `apps/api`):** 15 pautas (ids `demo-01`…`demo-15`) em todos os status, com datas relativas ao último dia útil: prazo estourado na fila, devolvida (SLA pausado), devolvida e respondida, reatribuída, publicada com link, arquivada (no prazo e estourada), duas fora da antecedência, pautas do mês anterior para o relatório e quatro registradas pelo editor em nome de secretarias sem assessor (Educação, Meio Ambiente, Turismo, Esporte). Cada passo passa por `resolverTransicao`, então o seed não grava estado impossível. Só apaga/recria as `demo-*`.
+
 | E-mail                                                       | Perfil                             |
 | ------------------------------------------------------------ | ---------------------------------- |
 | `editora@secom.test`, `editor@secom.test`                    | EDITOR                             |
@@ -167,16 +169,22 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 
 - `pauta-scope.service.ts` (`PautaScopeService.filtro(usuario)`): **único** ponto de visibilidade. SECRETARIA → `{ secretariaId }`; JORNALISTA → `{ jornalistaId: id }`; EDITOR → `{}`; sem secretaria ou perfil desconhecido → nada. Toda consulta (lista, detalhe e a leitura dentro das ações) faz `AND` com ele; fora do filtro = **404**. Exportado pelo `PautasModule` para o relatório.
 - `pauta-transicoes.ts`: mapa `TRANSICOES` (ação → status de origem, destino, perfis, tipo de evento) e `resolverTransicao()` (403 perfil, 409 status). A visibilidade completa o mapa: secretaria só responde a própria pauta e jornalista só publica a atribuída, porque as outras dão 404. `acoesDisponiveis()` vai no detalhe (`acoes`) para o front mostrar só os botões válidos.
-- `pautas.service.ts`: `criar` (só SECRETARIA; secretaria/autor/status/`foraAntecedencia` do servidor; justificativa ≥ 10 caracteres se fora do prazo; telefone normalizado; evento `CRIADA` no mesmo comando), `listar(status?)`, `detalhe` (com `historico`, `sla`, `acoes`), `executar(acao)` em `$transaction`: lê com escopo → valida transição → `updateMany` com **trava otimista** (`where status/jornalistaId` antigos; 0 linhas = 409) → grava `PautaEvento`.
-- Rotas: `POST /pautas`, `GET /pautas?status=`, `GET /pautas/:id`, `POST /pautas/:id/{iniciar-analise|devolver|responder|aceitar|reatribuir|publicar|arquivar}`, `GET /jornalistas` (EDITOR). Ações respondem 200 com o detalhe atualizado.
+- `pautas.service.ts`: `criar` (SECRETARIA cria para a própria secretaria, ignorando `secretariaId` do corpo; EDITOR cria **em nome** de uma secretaria, com `secretariaId` obrigatório e validado, e o evento `CRIADA` registra "Registrada pela Secom em nome da secretaria."; autor/status/`foraAntecedencia` sempre do servidor; justificativa ≥ 10 caracteres se fora do prazo; telefone normalizado; evento `CRIADA` no mesmo comando), `listar(status?)`, `detalhe` (com `historico`, `sla`, `acoes`), `executar(acao)` em `$transaction`: lê com escopo → valida transição → `updateMany` com **trava otimista** (`where status/jornalistaId` antigos; 0 linhas = 409) → grava `PautaEvento`.
+- Rotas: `POST /pautas`, `GET /pautas?status=`, `GET /pautas/:id`, `POST /pautas/:id/{iniciar-analise|devolver|responder|aceitar|reatribuir|publicar|arquivar}`, `GET /jornalistas` e `GET /secretarias` (EDITOR, para os selects). Ações respondem 200 com o detalhe atualizado.
 - Respostas: `dataEvento` como `YYYY-MM-DD`; `sla` = `{ diasUteis, encerrada, pausada, estourou }` recalculado dos eventos a cada leitura.
 - Testes: `test/unit/pautas/` (varre as 126 combinações ação × status × perfil; escopo por perfil) e `test/e2e/pautas.e2e-spec.ts` (criação, visibilidade 404, fluxo completo até publicar, transições proibidas). O e2e apaga as pautas que cria. A visibilidade passou por **teste de mutação**: removendo o filtro da secretaria, 2 testes quebram.
 
+### `apps/api/src/modules/relatorios/`
+
+- `GET /relatorios/mensal?mes=AAAA-MM` (EDITOR; sem `mes`, o mês corrente em São Paulo). Pautas **enviadas** no mês (intervalo em São Paulo, UTC-3), filtradas também pelo `PautaScopeService`.
+- `relatorio.ts` (funções puras): uma linha por secretaria (todas as 12, mesmo zeradas) + total, com `total`, `porStatus`, `respostaSecom { cumpridas, estouradas, emAndamento, percentualCumprido }` e `antecedencia { eventos, noPrazo, foraDoPrazo, percentualNoPrazo }`.
+- Regra do SLA no relatório: passou de 2 dias úteis = **estourada**, mesmo sem decisão (o tempo só cresce); decidida no prazo = cumprida; aberta e no prazo = em andamento, **fora da taxa**. Percentual `null` quando não há base.
+- SLA recalculado dos eventos com a mesma `calcularTempoSecom`: o relatório nunca diverge do detalhe da pauta.
+- Testes: `test/unit/relatorios/` e `test/e2e/relatorios.e2e-spec.ts` (403/401, mês inválido, mês vazio, contagem antes/depois, robusto a dados de demo no banco).
+
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **API de pautas completa** (visibilidade, transições, SLA). 60 testes unitários e 22 e2e verdes. Prettier com hook. O front ainda é o modelo do Vite (limpar quando o front começar).
-
-**Fora por ora:** registro de pauta pelo editor "em nome da secretaria" (item 9 do MVP, opcional); hoje só SECRETARIA cria.
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal e seed de demo. 66 testes unitários e 27 e2e verdes. Prettier com hook. O front ainda é o modelo do Vite (limpar quando o front começar).
 
 **Variáveis (`apps/api/.env`, modelo em `.env.example`):** `DATABASE_URL`, `JWT_SECRET` (≥ 32 bytes; `openssl rand -base64 32`). O `main.ts` carrega o `.env` com `process.loadEnvFile`.
 
@@ -198,8 +206,8 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
    - Endpoints: criar, listar (com filtros por status), detalhe (com histórico e SLA calculado), e uma rota por ação do workflow.
    - Testes: visibilidade (secretaria A não acessa pauta da B → 404), transições proibidas, SLA via API.
 4. **Front** (mobile-first): login; nova pauta (validação Zod em tempo real, uso confortável no celular); minhas pautas/acompanhamento com status e motivo de recusa; fila do editor com indicação de prazo próximo de estourar; detalhe com histórico; tela do jornalista com tudo reunido; campo de link ao publicar.
-5. **Relatório mensal:** pautas por secretaria, taxa de cumprimento dos 2 prazos (SLA de resposta e antecedência), respeitando o escopo.
-6. **Fechamento:** `DECISOES.md` (premissas acima, escopo, roadmap, trade-offs), `README.md` (como rodar do zero: `docker compose up -d`, `pnpm install`, `pnpm build` no shared, `prisma migrate dev`, seed, start), seed com pautas em vários estados para a demo, roteiro de demo, diagrama simples da arquitetura.
+5. ~~**Relatório mensal**~~ (feito; seção 8).
+6. **Fechamento:** `DECISOES.md` (premissas acima, escopo, roadmap, trade-offs), `README.md` (como rodar do zero: `docker compose up -d`, `pnpm install`, `pnpm build` no shared, `prisma migrate dev`, seed, start) (incluir `pnpm seed:demo`), roteiro de demo, diagrama simples da arquitetura.
 
 ## 11. Cuidados importantes
 
