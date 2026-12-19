@@ -119,3 +119,26 @@ export const publicarPautaSchema = z.object({
     .url('Link inválido')
     .startsWith('http', 'Use um link http(s)'),
 });
+
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email('Informe um e-mail válido')),
+  senha: z
+    .string({ error: 'Informe a senha' })
+    .min(1, 'Informe a senha')
+    .max(200),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+// Dados do usuário logado devolvidos pela API (nunca inclui o hash da senha).
+export interface UsuarioLogado {
+  id: string;
+  nome: string;
+  email: string;
+  perfil: Perfil;
+  secretaria: { id: string; nome: string } | null;
+}
