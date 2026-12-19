@@ -157,19 +157,34 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - `AuthService`: `verificarCredenciais` sempre roda `PasswordHasher.verify` (com hash fictício se o e-mail não existe), para o tempo não revelar e-mails cadastrados; `JwtSigner`/`JwtVerifier` do próprio pacote (sem `@nestjs/jwt`). `JWT_SECRET` com menos de 32 bytes impede a API de subir.
 - `app.setup.ts` (`configurarApp`): `StandardSchemaValidationPipe` global (valida `@Body({ schema })` com Zod do shared), `enableCsrfProtection()` e shutdown hooks. Usado pelo `main.ts` **e** pelos e2e.
 - Trade-off do JWT sem estado: o logout apaga o cookie, mas um token copiado vale até expirar (8h). Aceitável no MVP; revogação imediata seria sessão no banco.
-- Testes: `test/unit/auth/` (guard de perfil, credenciais, cookie) e `test/e2e/auth.e2e-spec.ts` (login real, 401 vs 403, CSRF não). Os e2e usam o banco local com o seed (`.env` carregado pelo `vitest.config.e2e.ts`).
+- Testes: `test/unit/auth/` (guard de perfil, credenciais, cookie) e `test/e2e/auth.e2e-spec.ts` (login real, 401 vs 403, CSRF, mensagens em português). Os e2e usam o banco local com o seed (`.env` carregado pelo `vitest.config.e2e.ts`).
+
+### `apps/api/src/common/filtros/excecoes.filter.ts`
+
+- Filtro global (registrado no `configurarApp`): toda resposta de erro sai como `{ statusCode, message, ...extras }`. Mensagens padrão em inglês ("Unauthorized", "Cannot GET /x", CSRF) viram português; as nossas passam intactas. Erro não tratado: loga a stack e responde 500 genérico em português.
+
+### `apps/api/src/modules/pautas/`
+
+- `pauta-scope.service.ts` (`PautaScopeService.filtro(usuario)`): **único** ponto de visibilidade. SECRETARIA → `{ secretariaId }`; JORNALISTA → `{ jornalistaId: id }`; EDITOR → `{}`; sem secretaria ou perfil desconhecido → nada. Toda consulta (lista, detalhe e a leitura dentro das ações) faz `AND` com ele; fora do filtro = **404**. Exportado pelo `PautasModule` para o relatório.
+- `pauta-transicoes.ts`: mapa `TRANSICOES` (ação → status de origem, destino, perfis, tipo de evento) e `resolverTransicao()` (403 perfil, 409 status). A visibilidade completa o mapa: secretaria só responde a própria pauta e jornalista só publica a atribuída, porque as outras dão 404. `acoesDisponiveis()` vai no detalhe (`acoes`) para o front mostrar só os botões válidos.
+- `pautas.service.ts`: `criar` (só SECRETARIA; secretaria/autor/status/`foraAntecedencia` do servidor; justificativa ≥ 10 caracteres se fora do prazo; telefone normalizado; evento `CRIADA` no mesmo comando), `listar(status?)`, `detalhe` (com `historico`, `sla`, `acoes`), `executar(acao)` em `$transaction`: lê com escopo → valida transição → `updateMany` com **trava otimista** (`where status/jornalistaId` antigos; 0 linhas = 409) → grava `PautaEvento`.
+- Rotas: `POST /pautas`, `GET /pautas?status=`, `GET /pautas/:id`, `POST /pautas/:id/{iniciar-analise|devolver|responder|aceitar|reatribuir|publicar|arquivar}`, `GET /jornalistas` (EDITOR). Ações respondem 200 com o detalhe atualizado.
+- Respostas: `dataEvento` como `YYYY-MM-DD`; `sla` = `{ diasUteis, encerrada, pausada, estourou }` recalculado dos eventos a cada leitura.
+- Testes: `test/unit/pautas/` (varre as 126 combinações ação × status × perfil; escopo por perfil) e `test/e2e/pautas.e2e-spec.ts` (criação, visibilidade 404, fluxo completo até publicar, transições proibidas). O e2e apaga as pautas que cria. A visibilidade passou por **teste de mutação**: removendo o filtro da secretaria, 2 testes quebram.
 
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt do `PasswordHasher`), pacote `shared` com validações, `PrismaModule`, módulo `prazos` (funções puras + `PrazosService`), módulo `auth` (login por cookie, `@Roles`). 40 testes unitários e 7 e2e verdes. Prettier com hook. O front ainda é o modelo do Vite (limpar quando o front começar).
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **API de pautas completa** (visibilidade, transições, SLA). 60 testes unitários e 22 e2e verdes. Prettier com hook. O front ainda é o modelo do Vite (limpar quando o front começar).
+
+**Fora por ora:** registro de pauta pelo editor "em nome da secretaria" (item 9 do MVP, opcional); hoje só SECRETARIA cria.
 
 **Variáveis (`apps/api/.env`, modelo em `.env.example`):** `DATABASE_URL`, `JWT_SECRET` (≥ 32 bytes; `openssl rand -base64 32`). O `main.ts` carrega o `.env` com `process.loadEnvFile`.
 
 ## 10. Próximos passos (nesta ordem)
 
 1. ~~`PrismaModule`/`PrismaService` e `PrazosService`~~ (feito).
-2. ~~Auth~~ (feito). Pendente: filtro global de exceções para traduzir as mensagens padrão em inglês do Nest/pacote (ex.: 401 sem cookie responde `"Unauthorized"`, CSRF responde em inglês).
-3. **Pautas (coração do desafio):**
+2. ~~Auth~~ (feito), com filtro de exceções em português.
+3. ~~Pautas~~ (feito; detalhes na seção 8). Plano original, mantido como referência:
    - **`PautaScopeService`**: único ponto que devolve o filtro do Prisma por usuário (SECRETARIA vê só a própria secretaria; EDITOR vê todas; JORNALISTA vê as atribuídas a ele). **Nenhuma consulta de pauta pode ignorá-lo**, e o relatório também respeita a regra. Pauta de outra secretaria responde **404** (não 403, para não vazar existência).
    - **Máquina de status em mapa único** (`pauta-transicoes.ts`): estado atual → ação → perfis permitidos → próximo estado. Cada transição grava `PautaEvento` na **mesma transação** do Prisma. Proposta inicial:
      - `ENVIADA → EM_ANALISE` (EDITOR, iniciar análise)
