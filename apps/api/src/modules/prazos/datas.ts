@@ -19,6 +19,13 @@ export function dataSaoPaulo(instante: Date): DataISO {
   }).format(instante);
 }
 
+// Converte uma coluna @db.Date lida pelo Prisma (meia-noite UTC) em 'YYYY-MM-DD'.
+// NÃO usar dataSaoPaulo aqui: meia-noite UTC é 21h do dia anterior em SP,
+// e todo feriado cairia um dia antes.
+export function dataDoBanco(d: Date): DataISO {
+  return d.toISOString().slice(0, 10);
+}
+
 export function ehDiaUtil(d: DataISO, feriados: Feriados): boolean {
   const diaSemana = paraUtc(d).getUTCDay(); // 0 = domingo, 6 = sábado
   return diaSemana !== 0 && diaSemana !== 6 && !feriados.has(d);
