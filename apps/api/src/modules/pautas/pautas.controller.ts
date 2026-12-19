@@ -36,7 +36,8 @@ import { PautasService } from './pautas.service.js';
 export class PautasController {
   constructor(private readonly pautas: PautasService) {}
 
-  @Roles('SECRETARIA')
+  // EDITOR cria em nome de uma secretaria (pautas que chegam por outros canais).
+  @Roles('SECRETARIA', 'EDITOR')
   @Post()
   criar(
     @CurrentUser() usuario: UsuarioAutenticado,
@@ -150,5 +151,17 @@ export class JornalistasController {
   @Get()
   listar() {
     return this.pautas.listarJornalistas();
+  }
+}
+
+// Lista para o editor escolher em nome de qual secretaria registra a pauta.
+@Controller('secretarias')
+export class SecretariasController {
+  constructor(private readonly pautas: PautasService) {}
+
+  @Roles('EDITOR')
+  @Get()
+  listar() {
+    return this.pautas.listarSecretarias();
   }
 }

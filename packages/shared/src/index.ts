@@ -87,6 +87,9 @@ export const criarPautaSchema = z
         'Telefone inválido. Use DDD + número, ex.: (31) 98888-7777',
       ),
     justificativaUrgencia: z.string().trim().max(500).optional(),
+    // Só o EDITOR informa (registro em nome da secretaria). Para o perfil
+    // SECRETARIA a API ignora e usa a secretaria do usuário logado.
+    secretariaId: z.string().trim().min(1).optional(),
   })
   .superRefine((d, ctx) => {
     if (d.tipo === 'EVENTO' && !d.dataEvento) {

@@ -4,12 +4,13 @@ import { PautaScopeService } from './pauta-scope.service.js';
 import {
   JornalistasController,
   PautasController,
+  SecretariasController,
 } from './pautas.controller.js';
 import { PautasService } from './pautas.service.js';
 
 @Module({
   imports: [PrazosModule],
-  controllers: [PautasController, JornalistasController],
+  controllers: [PautasController, JornalistasController, SecretariasController],
   providers: [PautasService, PautaScopeService],
   // O relatório vai reutilizar o filtro de visibilidade.
   exports: [PautaScopeService],

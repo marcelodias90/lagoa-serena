@@ -83,13 +83,12 @@ export class PautasService {
   ) {}
 
   async criar(usuario: UsuarioAutenticado, dados: CriarPautaInput) {
-    // secretariaId, criadoPorId, status e foraAntecedencia vêm do servidor,
-    // nunca do corpo da requisição.
-    if (usuario.perfil !== 'SECRETARIA' || !usuario.secretaria) {
-      throw new ForbiddenException(
-        'Só assessores de secretaria podem enviar pautas.',
-      );
-    }
+    // criadoPorId, status e foraAntecedencia vêm sempre do servidor.
+    const secretariaId = await this.secretariaDaNovaPauta(
+      usuario,
+      dados.secretariaId,
+    );
+    const emNomeDaSecretaria = usuario.perfil === 'EDITOR';
     const enviadaEm = new Date();
     const dataEvento = dados.tipo === 'EVENTO' ? dados.dataEvento : undefined;
     const foraAntecedencia = await this.prazos.foraDaAntecedencia(
@@ -109,7 +108,7 @@ export class PautasService {
 
     const pauta = await this.prisma.pauta.create({
       data: {
-        secretariaId: usuario.secretaria.id,
+        secretariaId,
         criadoPorId: usuario.id,
         tipo: dados.tipo,
         titulo: dados.titulo,
@@ -131,6 +130,9 @@ export class PautasService {
             paraStatus: 'ENVIADA',
             autorId: usuario.id,
             createdAt: enviadaEm,
+            observacao: emNomeDaSecretaria
+              ? 'Registrada pela Secom em nome da secretaria.'
+              : null,
           },
         },
       },
@@ -216,6 +218,40 @@ export class PautasService {
       });
     });
     return this.detalhe(usuario, id);
+  }
+
+  // SECRETARIA: sempre a própria (o secretariaId do corpo é ignorado).
+  // EDITOR: registra em nome de uma secretaria, que precisa existir. É a ponte
+  // para a transição de canais: o que chega por WhatsApp entra no fluxo.
+  private async secretariaDaNovaPauta(
+    usuario: UsuarioAutenticado,
+    secretariaIdInformada: string | undefined,
+  ): Promise<string> {
+    if (usuario.perfil === 'SECRETARIA' && usuario.secretaria) {
+      return usuario.secretaria.id;
+    }
+    if (usuario.perfil === 'EDITOR') {
+      const secretaria =
+        secretariaIdInformada &&
+        (await this.prisma.secretaria.findUnique({
+          where: { id: secretariaIdInformada },
+          select: { id: true },
+        }));
+      if (!secretaria) {
+        throw new BadRequestException({
+          message: ['secretariaId: Escolha a secretaria da pauta.'],
+        });
+      }
+      return secretaria.id;
+    }
+    throw new ForbiddenException('Seu perfil não pode enviar pautas.');
+  }
+
+  async listarSecretarias() {
+    return this.prisma.secretaria.findMany({
+      orderBy: { nome: 'asc' },
+      select: { id: true, nome: true },
+    });
   }
 
   async listarJornalistas() {

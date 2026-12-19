@@ -117,8 +117,41 @@ describe('Pautas (e2e)', () => {
       );
     });
 
-    it('só secretaria cria pauta', async () => {
-      await como('editor').post('/pautas', pautaValida()).expect(403);
+    it('jornalista não cria pauta', async () => {
+      await como('ana').post('/pautas', pautaValida()).expect(403);
+    });
+
+    it('editor registra em nome da secretaria, que passa a enxergá-la', async () => {
+      const semSecretaria = await como('editor')
+        .post('/pautas', pautaValida())
+        .expect(400);
+      expect(semSecretaria.body.message).toContain(
+        'secretariaId: Escolha a secretaria da pauta.',
+      );
+      await como('editor')
+        .post('/pautas', pautaValida({ secretariaId: 'nao-existe' }))
+        .expect(400);
+
+      const secretarias = await como('editor').get('/secretarias').expect(200);
+      const obras = secretarias.body.find(
+        (s: { nome: string }) => s.nome === 'Obras',
+      );
+      const res = await como('editor')
+        .post('/pautas', pautaValida({ secretariaId: obras.id }))
+        .expect(201);
+      criadas.push(res.body.id);
+      expect(res.body).toMatchObject({
+        secretaria: { nome: 'Obras' },
+        criadoPor: { nome: 'Marina Editora' },
+        status: 'ENVIADA',
+      });
+      expect(res.body.historico[0].observacao).toBe(
+        'Registrada pela Secom em nome da secretaria.',
+      );
+
+      await como('obras').get(`/pautas/${res.body.id}`).expect(200);
+      await como('saude').get(`/pautas/${res.body.id}`).expect(404);
+      await como('saude').get('/secretarias').expect(403);
     });
   });
 
