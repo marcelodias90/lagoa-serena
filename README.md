@@ -1,0 +1,234 @@
+# Lagoa Serena: plataforma de pautas da Secom
+
+Sistema para a Secretaria de Comunicação (Secom) da prefeitura de Lagoa Serena receber, triar e acompanhar as sugestões de pauta das 12 secretarias. Ele substitui os grupos de WhatsApp, os e-mails e a planilha de hoje por **um fluxo único**, com:
+
+- **Formulário validado:** nada de `[telefone]` esquecido do modelo.
+- **Status e histórico** visíveis à secretaria que enviou.
+- **Visibilidade por secretaria**, garantida no servidor.
+- **Medição dos dois prazos acordados:** 5 dias úteis de antecedência para eventos e 2 dias úteis para a resposta da Secom, com pausa enquanto a pauta está com a secretaria.
+- **Relatório mensal** para o prefeito.
+
+> Desafio técnico. As premissas de negócio e as decisões estão em `CLAUDE.md`; o `DECISOES.md` virá no fechamento.
+
+## Situação atual
+
+| Parte                | Situação                                                                      |
+| -------------------- | ----------------------------------------------------------------------------- |
+| Backend (API)        | **Completo**: login, pautas, fluxo de status, prazos, relatório, seed de demo |
+| Pacote compartilhado | Completo (validações Zod usadas na API e no front)                            |
+| Front (React)        | **Ainda não começou**: `apps/web` é o modelo padrão do Vite                   |
+
+## Stack
+
+| Camada      | Escolha                                                                  |
+| ----------- | ------------------------------------------------------------------------ |
+| Back        | NestJS 12 + TypeScript (ESM), monolito modular                           |
+| Banco / ORM | PostgreSQL 16 (Docker) + Prisma 6                                        |
+| Validação   | Zod, no pacote `@lagoa/shared`, a mesma no front e no back               |
+| Auth        | `@nestjs/authentication`: senha com scrypt e JWT em cookie httpOnly (8h) |
+| Testes      | Vitest (unitários e e2e com Supertest contra o banco real)               |
+| Front       | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first)     |
+| Monorepo    | pnpm workspaces; Prettier e oxlint                                       |
+
+## Pré-requisitos
+
+- **Node.js 24 ou mais recente.** Foi desenvolvido no 26; se algum pacote reclamar, use `nvm install 24 && nvm use 24`.
+- **pnpm 10 ou mais recente** (`corepack enable` ou `npm i -g pnpm`).
+- **Docker** com Docker Compose.
+- `openssl`, para gerar o segredo do JWT (ou qualquer gerador de 32+ bytes aleatórios).
+
+## Como rodar do zero
+
+Todos os comandos partem da raiz do repositório.
+
+```bash
+# 1. Banco (PostgreSQL na porta 5433)
+docker compose up -d
+
+# 2. Dependências
+pnpm install
+pnpm approve-builds   # se o pnpm pedir: aprove prisma, @prisma/* e esbuild
+
+# 3. Pacote compartilhado (a API e o front importam o build dele)
+pnpm --filter @lagoa/shared build
+
+# 4. Variáveis de ambiente da API
+cp apps/api/.env.example apps/api/.env
+# edite apps/api/.env e preencha JWT_SECRET com a saída de:
+openssl rand -base64 32
+
+# 5. Banco: tabelas, cliente do Prisma e dados iniciais
+cd apps/api
+pnpm exec prisma migrate deploy
+pnpm exec prisma generate
+pnpm exec prisma db seed     # secretarias, usuários e feriados
+pnpm seed:demo               # opcional: 15 pautas de exemplo em todos os status
+
+# 6. Subir a API (http://localhost:3000)
+pnpm start:dev
+```
+
+Para testar sem front:
+
+```bash
+curl -i -c /tmp/cookie.txt -H 'Content-Type: application/json' \
+  -d '{"email":"editora@secom.test","senha":"senha123"}' \
+  http://localhost:3000/auth/login
+
+curl -b /tmp/cookie.txt http://localhost:3000/pautas
+curl -b /tmp/cookie.txt "http://localhost:3000/relatorios/mensal?mes=2026-12"
+```
+
+### Front
+
+O front ainda não foi construído. O comando abaixo sobe só a página padrão do Vite, em `http://localhost:5173`:
+
+```bash
+pnpm --filter web dev
+```
+
+## Variáveis de ambiente (`apps/api/.env`)
+
+| Variável       | Para quê                                                               | Exemplo                                                              |
+| -------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL` | Conexão com o Postgres                                                 | `postgresql://secom:secom@localhost:5433/lagoa_serena?schema=public` |
+| `JWT_SECRET`   | Assina o token de sessão. **Mínimo de 32 bytes**, senão a API não sobe | saída de `openssl rand -base64 32`                                   |
+| `PORT`         | Opcional; o padrão é 3000                                              | `3000`                                                               |
+
+O `.env` não vai para o git; só o `.env.example` está no repositório.
+
+## Usuários de teste
+
+Todos com a senha `senha123`.
+
+| E-mail                                                       | Perfil                              |
+| ------------------------------------------------------------ | ----------------------------------- |
+| `editora@secom.test`, `editor@secom.test`                    | EDITOR (também acessa o relatório)  |
+| `ana@secom.test`, `bruno@secom.test`, `carla@secom.test`     | JORNALISTA                          |
+| `saude@lagoa.test`, `obras@lagoa.test`, `cultura@lagoa.test` | SECRETARIA (Saúde, Obras e Cultura) |
+
+## Comandos úteis
+
+| Onde       | Comando                             | O que faz                                                      |
+| ---------- | ----------------------------------- | -------------------------------------------------------------- |
+| raiz       | `docker compose up -d` / `down`     | Sobe e para o banco                                            |
+| raiz       | `pnpm format` / `pnpm format:check` | Formata e confere a formatação com Prettier                    |
+| `apps/api` | `pnpm start:dev`                    | API com recarga automática                                     |
+| `apps/api` | `pnpm build && pnpm start:prod`     | Build e execução de produção                                   |
+| `apps/api` | `pnpm test`                         | Testes unitários (sem banco)                                   |
+| `apps/api` | `pnpm test:e2e`                     | Testes HTTP com o banco local (precisa do seed base)           |
+| `apps/api` | `pnpm lint`                         | oxlint com checagem de tipos                                   |
+| `apps/api` | `pnpm exec prisma db seed`          | Recria usuários e feriados; volta todas as senhas a `senha123` |
+| `apps/api` | `pnpm seed:demo`                    | Apaga e recria só as pautas de exemplo (`demo-*`)              |
+| `apps/api` | `pnpm exec prisma studio`           | Interface web para olhar o banco                               |
+| shared     | `pnpm --filter @lagoa/shared dev`   | Rebuild automático do pacote compartilhado                     |
+
+> Depois de mudar `packages/shared`, rode o build dele, ou deixe o `dev` em execução. Sem isso, a API e o front não enxergam a mudança.
+
+## API
+
+Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num cookie httpOnly (`lagoa_sessao`), e erros sempre voltam como `{ statusCode, message }` em português.
+
+| Método e rota                        | Quem                         | Descrição                                                                         |
+| ------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------- |
+| `POST /auth/login`                   | todos                        | Entra e grava o cookie                                                            |
+| `POST /auth/logout`                  | todos                        | Apaga o cookie                                                                    |
+| `GET /auth/me`                       | logado                       | Usuário atual (perfil e secretaria)                                               |
+| `POST /pautas`                       | SECRETARIA, EDITOR           | Cria pauta (o editor informa `secretariaId` para registrar em nome da secretaria) |
+| `GET /pautas?status=`                | logado                       | Lista, respeitando a visibilidade                                                 |
+| `GET /pautas/:id`                    | logado                       | Detalhe com histórico, prazo de resposta (`sla`) e as ações permitidas (`acoes`)  |
+| `POST /pautas/:id/iniciar-analise`   | EDITOR                       | Enviada → Em análise                                                              |
+| `POST /pautas/:id/devolver`          | EDITOR                       | Em análise → Devolvida (`pergunta`)                                               |
+| `POST /pautas/:id/responder`         | SECRETARIA dona              | Devolvida → Em análise (`resposta`)                                               |
+| `POST /pautas/:id/aceitar`           | EDITOR                       | Em análise → Aceita (`jornalistaId`)                                              |
+| `POST /pautas/:id/reatribuir`        | EDITOR                       | Troca o jornalista de uma pauta aceita                                            |
+| `POST /pautas/:id/publicar`          | JORNALISTA atribuído, EDITOR | Aceita → Publicada (`linkPublicado`)                                              |
+| `POST /pautas/:id/arquivar`          | EDITOR                       | Enviada, Em análise ou Devolvida → Arquivada (`motivo`)                           |
+| `GET /jornalistas`                   | EDITOR                       | Lista de jornalistas para atribuir pautas                                         |
+| `GET /secretarias`                   | EDITOR                       | Lista de secretarias para registrar pauta em nome delas                           |
+| `GET /relatorios/mensal?mes=AAAA-MM` | EDITOR                       | Pautas por secretaria e cumprimento dos dois prazos                               |
+
+## Regras que o backend garante
+
+- **Visibilidade:**
+  - A secretaria vê só as próprias pautas, o jornalista só as atribuídas a ele e o editor vê todas.
+  - Um único serviço (`PautaScopeService`) aplica isso a toda consulta, inclusive no relatório.
+  - Pauta fora do alcance do usuário responde **404**, não 403, para não revelar que ela existe.
+- **Fluxo de status num mapa único:**
+  - O mapa fica em `pauta-transicoes.ts`.
+  - Perfil sem permissão recebe 403; status que não permite a ação recebe 409.
+  - Cada ação grava o evento no histórico na mesma transação.
+  - Uma trava contra edição simultânea faz o segundo de dois editores receber 409 em vez de sobrescrever o primeiro.
+- **O servidor decide os campos sensíveis:** secretaria, autor, status e "fora da antecedência" nunca vêm do corpo da requisição.
+- **Dias úteis:**
+  - Segunda a sexta, exceto feriados nacionais e o aniversário da cidade (14/09), que ficam numa tabela configurável.
+  - As datas seguem o fuso de São Paulo.
+- **Antecedência de 5 dias úteis para eventos:**
+  - Pauta que chega com menos tempo não é bloqueada.
+  - Ela é marcada como fora do prazo e exige uma justificativa de urgência.
+- **Prazo de resposta de 2 dias úteis:**
+  - É sempre recalculado a partir do histórico de eventos, nunca guardado.
+  - Pausa enquanto a pauta está devolvida e para na decisão final (aceita ou arquivada).
+
+## Testes
+
+```bash
+cd apps/api
+pnpm test       # 66 testes unitários
+pnpm test:e2e   # 27 testes e2e (banco local, com o seed base)
+```
+
+Os testes cobrem as partes de risco:
+
+- dias úteis, feriados e fuso;
+- prazo de resposta com pausa;
+- as 126 combinações de ação, status e perfil;
+- visibilidade por secretaria, testada também por mutação: com o filtro removido, os testes quebram;
+- o relatório e o fluxo completo pela API.
+
+Os e2e apagam as pautas que criam e funcionam com ou sem as pautas de demo no banco.
+
+## Estrutura
+
+```
+apps/
+  api/                      NestJS
+    src/modules/            auth, pautas, prazos, relatorios, prisma
+    src/common/             filtro global de erros (mensagens em português)
+    prisma/                 schema, migrations, seed.ts, seed-demo.ts
+    test/unit/<módulo>/     testes unitários
+    test/e2e/               testes HTTP + banco
+  web/                      React + Vite (a construir)
+packages/
+  shared/                   @lagoa/shared: enums, tipos e schemas Zod
+docker-compose.yml          PostgreSQL 16 na porta 5433
+CLAUDE.md                   contexto, premissas e decisões
+```
+
+## Problemas comuns
+
+- **A porta 5432 está ocupada:** o banco usa a **5433** de propósito, então um Postgres nativo na 5432 não atrapalha.
+- **`Cannot find module '@lagoa/shared'` ou tipos desatualizados:** rode `pnpm --filter @lagoa/shared build`.
+- **`@prisma/client did not initialize yet`:** rode `pnpm exec prisma generate` em `apps/api`.
+- **A API não sobe e reclama do `JWT_SECRET`:** o segredo precisa ter pelo menos 32 bytes.
+- **O pnpm bloqueou scripts de build:** rode `pnpm approve-builds` e aprove Prisma e esbuild.
+- **Na demo, a requisição volta 403 "bloqueada por segurança":** é a proteção contra CSRF. Ela recusa POST vindo de outra origem do navegador. Pelo `curl` funciona.
+
+## Próximos passos
+
+1. Front mobile-first:
+   - login e envio de pauta com validação em tempo real;
+   - acompanhamento pela secretaria;
+   - fila do editor com os prazos em destaque;
+   - tela do jornalista com tudo reunido;
+   - tela do relatório.
+2. `DECISOES.md`, roteiro de demo e diagrama da arquitetura.
+
+Fora do MVP, ficam para depois:
+
+- integração com WhatsApp e e-mail;
+- notificações;
+- detecção de pauta duplicada;
+- anexos;
+- exportação em PDF;
+- triagem por IA.
