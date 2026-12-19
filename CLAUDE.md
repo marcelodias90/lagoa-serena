@@ -137,19 +137,22 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 
 ### `apps/api/src/modules/prazos/`
 
-- `datas.ts`: funções **puras**: `somarDias`, `dataSaoPaulo`, `ehDiaUtil`, `proximoDiaUtil`, `adicionarDiasUteis`, `contarDiasUteis`, `diasUteisDecorridos`. Recebem `feriados: ReadonlySet<string>`.
+- `datas.ts`: funções **puras**: `somarDias`, `dataSaoPaulo`, `dataDoBanco`, `ehDiaUtil`, `proximoDiaUtil`, `adicionarDiasUteis`, `contarDiasUteis`, `diasUteisDecorridos`. Recebem `feriados: ReadonlySet<string>`. **`dataDoBanco`** converte colunas `@db.Date` (meia-noite UTC) para `YYYY-MM-DD`; nunca usar `dataSaoPaulo` nelas, ou a data cai no dia anterior.
 - `regras.ts`: `estaForaDaAntecedencia(tipo, enviadaEm, dataEvento, feriados)` e `calcularTempoSecom(eventos, agora, feriados, prazo=2)` com pausa por devolução.
-- `prazos.spec.ts`: testes cobrindo fim de semana, feriado no meio, 14/09, antecedência 5 vs 4, pausa da secretaria, pauta em aberto, envio no sábado, eventos fora de ordem. **Confirmar que passam:** `cd apps/api && pnpm test prazos`.
+- `prazos.service.ts`: `PrazosService`, casca fina que carrega os feriados do banco (cache de 1h, `limparCache()`) e delega às funções puras: `feriados()`, `foraDaAntecedencia()`, `tempoSecom()`.
+- Testes (`prazos.spec.ts`, `prazos.service.spec.ts`): fim de semana, feriados (incl. 14/09), fuso de São Paulo (23h30 de sexta), antecedência 5 vs 4, pausa da secretaria, pauta em aberto, envio no sábado, eventos fora de ordem, conversão de `@db.Date` e cache.
+
+### `apps/api/src/modules/prisma/`
+
+- `PrismaModule` global com `PrismaService` (estende `PrismaClient`, conecta no `onModuleInit`).
 
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres), API Nest criada, front Vite criado, schema + migration, pacote `shared` com validações, seed, módulo `prazos` com testes (escrito; execução dos testes ainda a confirmar), commits iniciais.
-
-**A conferir antes de seguir:** `pnpm build` do `shared` e dependência `@lagoa/shared@workspace:*` em `api` e `web`; testes de `prazos` verdes; `git status` limpo.
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed, pacote `shared` com validações, `PrismaModule`, módulo `prazos` (funções puras + `PrazosService`) com 29 testes verdes, Prettier com hook. Código de exemplo do Nest removido; o front ainda é o modelo do Vite (limpar quando o front começar).
 
 ## 10. Próximos passos (nesta ordem)
 
-1. **`PrismaModule`/`PrismaService`** e **`PrazosService`** fino: carrega feriados do banco (com cache simples) e chama as funções puras.
+1. ~~`PrismaModule`/`PrismaService` e `PrazosService`~~ (feito).
 2. **Auth:** `POST /auth/login`, JWT em cookie httpOnly, `GET /auth/me`, `JwtAuthGuard`, `RolesGuard` com `@Roles(...)`. Usuário (id, perfil, secretariaId) disponível nos handlers.
 3. **Pautas (coração do desafio):**
    - **`PautaScopeService`**: único ponto que devolve o filtro do Prisma por usuário (SECRETARIA vê só a própria secretaria; EDITOR vê todas; JORNALISTA vê as atribuídas a ele). **Nenhuma consulta de pauta pode ignorá-lo**, e o relatório também respeita a regra. Pauta de outra secretaria responde **404** (não 403, para não vazar existência).
