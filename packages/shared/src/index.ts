@@ -142,3 +142,44 @@ export interface UsuarioLogado {
   perfil: Perfil;
   secretaria: { id: string; nome: string } | null;
 }
+
+// Rótulos para mensagens e telas.
+export const ROTULO_STATUS: Record<StatusPauta, string> = {
+  ENVIADA: 'Enviada',
+  EM_ANALISE: 'Em análise',
+  DEVOLVIDA: 'Devolvida à secretaria',
+  ACEITA: 'Aceita',
+  PUBLICADA: 'Publicada',
+  ARQUIVADA: 'Arquivada',
+};
+
+// Ações do fluxo de status (rotas POST /pautas/:id/<acao>).
+export const ACOES_PAUTA = [
+  'INICIAR_ANALISE',
+  'DEVOLVER',
+  'RESPONDER',
+  'ACEITAR',
+  'REATRIBUIR',
+  'PUBLICAR',
+  'ARQUIVAR',
+] as const;
+export type AcaoPauta = (typeof ACOES_PAUTA)[number];
+
+const jornalistaId = z
+  .string({ error: 'Escolha o jornalista' })
+  .min(1, 'Escolha o jornalista');
+
+export const aceitarPautaSchema = z.object({ jornalistaId });
+export const reatribuirPautaSchema = z.object({ jornalistaId });
+
+export const listarPautasQuerySchema = z.object({
+  status: z.enum(STATUS_PAUTA, { error: 'Status inválido' }).optional(),
+});
+
+export type DevolverPautaInput = z.infer<typeof devolverPautaSchema>;
+export type ResponderPautaInput = z.infer<typeof responderPautaSchema>;
+export type ArquivarPautaInput = z.infer<typeof arquivarPautaSchema>;
+export type PublicarPautaInput = z.infer<typeof publicarPautaSchema>;
+export type AceitarPautaInput = z.infer<typeof aceitarPautaSchema>;
+export type ReatribuirPautaInput = z.infer<typeof reatribuirPautaSchema>;
+export type ListarPautasQuery = z.infer<typeof listarPautasQuerySchema>;
