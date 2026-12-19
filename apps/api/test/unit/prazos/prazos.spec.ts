@@ -5,8 +5,11 @@ import {
   diasUteisDecorridos,
   ehDiaUtil,
   proximoDiaUtil,
-} from './datas.js';
-import { calcularTempoSecom, estaForaDaAntecedencia } from './regras.js';
+} from '../../../src/modules/prazos/datas.js';
+import {
+  calcularTempoSecom,
+  estaForaDaAntecedencia,
+} from '../../../src/modules/prazos/regras.js';
 
 // Calendário de referência (2026):
 //   02/03 seg, 03/03 ter, 04/03 qua, 05/03 qui, 06/03 sex, 07/03 sáb, 08/03 dom, 09/03 seg

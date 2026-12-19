@@ -1,5 +1,5 @@
-import { PrismaService } from '../prisma/prisma.service.js';
-import { PrazosService } from './prazos.service.js';
+import { PrismaService } from '../../../src/modules/prisma/prisma.service.js';
+import { PrazosService } from '../../../src/modules/prazos/prazos.service.js';
 
 // Como o Prisma devolve uma coluna @db.Date: meia-noite UTC.
 const feriadoDoBanco = (data: string) => ({

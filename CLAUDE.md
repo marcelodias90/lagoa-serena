@@ -75,15 +75,15 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
 
 ## 5. Stack e ambiente
 
-| Camada      | Escolha                                                                                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Front       | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first)                                                                                      |
-| Back        | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname` |
-| Validação   | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio)                                                               |
-| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito)                                                                                |
-| Auth        | E-mail/senha (`bcryptjs`), JWT em **cookie httpOnly**, guards do Nest. Perfil e secretaria vão no token                                                   |
-| Testes      | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Unitários em `*.spec.ts` ao lado do código, e2e em `test/`                             |
-| Monorepo    | pnpm workspaces                                                                                                                                           |
+| Camada      | Escolha                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Front       | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first)                                                                                                      |
+| Back        | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname`                 |
+| Validação   | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio)                                                                               |
+| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito)                                                                                                |
+| Auth        | E-mail/senha (`bcryptjs`), JWT em **cookie httpOnly**, guards do Nest. Perfil e secretaria vão no token                                                                   |
+| Testes      | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Testes **fora do `src`**: unitários em `test/unit/<módulo>/*.spec.ts`, e2e em `test/e2e/*.e2e-spec.ts` |
+| Monorepo    | pnpm workspaces                                                                                                                                                           |
 
 **Ambiente do dev:** Windows com Ubuntu no **WSL2**; projeto em `~/projetos/lagoa-serena` (dentro do Linux, não em `/mnt/c`); VS Code no Windows com a extensão WSL. Node v26 e pnpm 12 instalados; Docker funcionando. Se algum pacote reclamar do Node 26, usar `nvm install 24 && nvm use 24`. O pnpm bloqueia scripts de build por padrão: usar `pnpm approve-builds` quando necessário (Prisma, esbuild).
 
@@ -97,6 +97,8 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
     /src/modules        auth, pautas, prazos, relatorios (+ prisma)
     /src/common         filtros de erro, decorators, pipes
     /prisma             schema.prisma, migrations, seed.ts
+    /test/unit/<módulo> testes unitários, uma pasta por módulo de src/modules (pnpm test)
+    /test/e2e           testes HTTP + banco (pnpm test:e2e)
   /web                  React + Vite
     /src/pages          login, nova-pauta, minhas-pautas, fila, detalhe, relatorio
     /src/components
@@ -140,7 +142,7 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - `datas.ts`: funções **puras**: `somarDias`, `dataSaoPaulo`, `dataDoBanco`, `ehDiaUtil`, `proximoDiaUtil`, `adicionarDiasUteis`, `contarDiasUteis`, `diasUteisDecorridos`. Recebem `feriados: ReadonlySet<string>`. **`dataDoBanco`** converte colunas `@db.Date` (meia-noite UTC) para `YYYY-MM-DD`; nunca usar `dataSaoPaulo` nelas, ou a data cai no dia anterior.
 - `regras.ts`: `estaForaDaAntecedencia(tipo, enviadaEm, dataEvento, feriados)` e `calcularTempoSecom(eventos, agora, feriados, prazo=2)` com pausa por devolução.
 - `prazos.service.ts`: `PrazosService`, casca fina que carrega os feriados do banco (cache de 1h, `limparCache()`) e delega às funções puras: `feriados()`, `foraDaAntecedencia()`, `tempoSecom()`.
-- Testes (`prazos.spec.ts`, `prazos.service.spec.ts`): fim de semana, feriados (incl. 14/09), fuso de São Paulo (23h30 de sexta), antecedência 5 vs 4, pausa da secretaria, pauta em aberto, envio no sábado, eventos fora de ordem, conversão de `@db.Date` e cache.
+- Testes em `apps/api/test/unit/prazos/` (`prazos.spec.ts`, `prazos.service.spec.ts`): fim de semana, feriados (incl. 14/09), fuso de São Paulo (23h30 de sexta), antecedência 5 vs 4, pausa da secretaria, pauta em aberto, envio no sábado, eventos fora de ordem, conversão de `@db.Date` e cache.
 
 ### `apps/api/src/modules/prisma/`
 
