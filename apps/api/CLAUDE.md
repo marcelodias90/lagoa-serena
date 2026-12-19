@@ -1,1 +1,176 @@
-@AGENTS.md
+# Lagoa Serena: plataforma de pautas da Secom
+
+> Documento de contexto e passagem de trabalho. Leia inteiro antes de escrever código.
+> Este projeto é um **desafio técnico de vaga (nível pleno)**. O que for construído serve só para a avaliação, e será apresentado depois. As decisões e a clareza do raciocínio contam tanto quanto o código.
+
+## 1. Como trabalhar com o desenvolvedor
+
+- O dev é pleno (Java/Spring e Node/TS). Quer **entender** cada trecho, porque vai defender as decisões numa apresentação. Explique o "porquê" das escolhas importantes de forma curta.
+- Prazo total: **4 dias** de trabalho. Escopo enxuto e bem acabado vale mais que muitas funcionalidades pela metade.
+- Idioma: português do Brasil (conversa, `DECISOES.md`, README, mensagens de erro ao usuário). Nomes de código em português para o domínio (Pauta, Secretaria, Feriado), como já está no schema.
+- Commits pequenos e frequentes, mensagens no padrão `tipo(escopo): descrição` (ex.: `feat(prazos): ...`).
+- Testes **só onde há risco**: dias úteis, SLA com pausa, visibilidade por secretaria, transições de status. O resto, testes mínimos.
+- Não superengenhar: são cerca de 60 pautas por mês. O desafio é clareza de processo e regra de negócio correta, não escala.
+- Registre toda premissa e decisão relevante no `DECISOES.md` (ainda a criar).
+
+## 2. O cliente e o problema
+
+Lagoa Serena é uma cidade fictícia (~280 mil habitantes). A prefeitura tem 12 secretarias. Tudo que é divulgado passa pela **Secom** (Secretaria de Comunicação): 2 editores e 8 jornalistas, que escrevem matérias do site e releases à imprensa.
+
+**Hoje:** as secretarias sugerem pautas (~60/mês) por 3 grupos de WhatsApp, e-mail, telefone e ofício. Os editores decidem o que vira matéria, passam a pauta a um jornalista, devolvem à secretaria com pergunta quando falta informação, ou arquivam. O controle é uma planilha que só os editores atualizam.
+
+**Acordos existentes (hoje sem medição):**
+- Pauta de **evento** deve chegar com pelo menos **5 dias úteis** de antecedência.
+- A Secom responde toda sugestão em até **2 dias úteis**.
+- Quando a pauta volta para a secretaria com pergunta, **o tempo parado lá não conta contra a Secom**.
+- Dia útil = segunda a sexta, exceto feriados nacionais e o aniversário da cidade, **14 de setembro**.
+
+**Dores ouvidas, e o que está por trás:**
+
+| Fala | Causa real |
+|---|---|
+| "Perdi pauta boa, a mensagem subiu na conversa" | Não há fonte única. Cinco canais, nenhum com histórico confiável. |
+| "Metade chega sem o básico, até `[telefone]` do modelo" | Template em texto livre não valida. |
+| "Não sei quem cumpre o prazo" | Os acordos existem só no papel. |
+| "Fico ligando para saber se vai sair" (Saúde) | A secretaria não enxerga o status nem o motivo de recusa. Também quer o link da matéria publicada. |
+| "Ação nossa circulou entre secretarias antes do anúncio" (Obras) | Falta controle de acesso por secretaria. Risco institucional. |
+| "Só sei que a pauta é minha quando o editor chama" | O jornalista não tem fila nem briefing reunido. |
+| "Monto o relatório do prefeito na mão" | Sem dado estruturado. Se o fluxo for registrado, o relatório sai de graça. |
+
+**Usuários:** assessor de secretaria (envia pelo celular e acompanha), editor (triagem, devolve, arquiva, atribui), jornalista (fila "minhas pautas" com tudo reunido, registra a publicação), secretário de Comunicação (visão geral e relatório mensal; no MVP usa o perfil EDITOR).
+
+## 3. Decisão de solução
+
+Aplicação web focada no fluxo (monolito modular). Cortamos integração com WhatsApp/e-mail, triagem por IA e plataforma completa para o roadmap.
+
+**MVP (entra):**
+1. Login com 3 perfis: SECRETARIA, EDITOR, JORNALISTA.
+2. Envio de pauta pelo celular (formulário mobile-first) com validação forte.
+3. Fluxo de status com histórico completo de eventos.
+4. **Visibilidade por secretaria aplicada no backend** (regra mais importante).
+5. Atribuição a jornalista e tela "minhas pautas" com tudo reunido.
+6. Dias úteis, antecedência de 5 dias e SLA de 2 dias com pausa.
+7. Link da matéria informado ao publicar, visível à secretaria.
+8. Relatório mensal simples: pautas por secretaria e cumprimento dos dois prazos.
+9. Registro de pauta "em nome da secretaria" pelo editor (para transição de canais), se sobrar tempo.
+
+**Roadmap (fora do MVP, justificar na apresentação):** integração WhatsApp/e-mail, notificações automáticas, detecção de duplicidade, calendário editorial, embargo/sigilo (campo simples, se sobrar tempo), anexos, exportação PDF, triagem por IA, integração com o site para detectar publicação.
+
+**Se o prazo apertar, cortar nesta ordem:** relatório vira só contagens; histórico em lista simples; atribuição sem notificação. **Nunca cortar:** visibilidade por secretaria, validação de campos, cálculo de prazo com pausa.
+
+## 4. Premissas de negócio (registrar no DECISOES.md)
+
+- **Tipos de pauta:** `EVENTO` (tem data; regra dos 5 dias úteis se aplica) e `INFORMATIVO` (aviso, campanha, mudança de horário; sem regra de antecedência).
+- **Pauta fora dos 5 dias úteis não é bloqueada.** O servidor marca `foraAntecedencia = true` e exige `justificativaUrgencia`. Isso alimenta o relatório sem travar urgências reais.
+- **`foraAntecedencia` é calculado pelo servidor** (depende do calendário de feriados). Nunca vem do formulário.
+- **SLA da Secom (2 dias úteis):** o relógio corre enquanto a pauta está com a Secom (`ENVIADA`, `EM_ANALISE`). **Pausa** em `DEVOLVIDA` e **retoma** quando a secretaria responde. **Para** na decisão final (`ACEITA` ou `ARQUIVADA`). Cumprido se o total, descontadas as pausas, for ≤ 2 dias úteis. O tempo é **calculado a partir dos eventos**, nunca guardado em campo editável.
+- **Convenção de contagem:** conta dias úteis *depois* do dia inicial, *até e incluindo* o final. Enviada segunda e decidida quarta = 2. Mesmo dia = 0. Se o início cai em dia não útil, o relógio começa no próximo dia útil. Antecedência: enviada segunda, evento na segunda seguinte = 5 (atende).
+- **Datas** tratadas como `YYYY-MM-DD` no fuso `America/Sao_Paulo`.
+- **Carnaval e Corpus Christi** são ponto facultativo e **não** entram como feriado no seed. A lista de feriados é uma tabela configurável.
+- **Publicada:** como não há integração com o site, o jornalista informa o link ao marcar a pauta como publicada.
+- **Secretário de Comunicação** reaproveita o perfil EDITOR com acesso ao relatório.
+
+## 5. Stack e ambiente
+
+| Camada | Escolha |
+|---|---|
+| Front | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first) |
+| Back | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname` |
+| Validação | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio) |
+| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito) |
+| Auth | E-mail/senha (`bcryptjs`), JWT em **cookie httpOnly**, guards do Nest. Perfil e secretaria vão no token |
+| Testes | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Unitários em `*.spec.ts` ao lado do código, e2e em `test/` |
+| Monorepo | pnpm workspaces |
+
+**Ambiente do dev:** Windows com Ubuntu no **WSL2**; projeto em `~/projetos/lagoa-serena` (dentro do Linux, não em `/mnt/c`); VS Code no Windows com a extensão WSL. Node v26 e pnpm 12 instalados; Docker funcionando. Se algum pacote reclamar do Node 26, usar `nvm install 24 && nvm use 24`. O pnpm bloqueia scripts de build por padrão: usar `pnpm approve-builds` quando necessário (Prisma, esbuild).
+
+**Banco local:** `postgresql://secom:secom@localhost:5432/lagoa_serena?schema=public` (variável `DATABASE_URL` em `apps/api/.env`). Suba com `docker compose up -d` na raiz.
+
+## 6. Estrutura do repositório
+
+```
+/apps
+  /api                  NestJS
+    /src/modules        auth, pautas, prazos, relatorios (+ prisma)
+    /src/common         filtros de erro, decorators, pipes
+    /prisma             schema.prisma, migrations, seed.ts
+  /web                  React + Vite
+    /src/pages          login, nova-pauta, minhas-pautas, fila, detalhe, relatorio
+    /src/components
+    /src/api            cliente HTTP + hooks do TanStack Query
+/packages
+  /shared               @lagoa/shared: enums, tipos, schemas Zod (build com tsup, saída CJS + ESM)
+docker-compose.yml
+CLAUDE.md               este arquivo
+DECISOES.md             a criar
+README.md               a criar
+```
+
+Depois de alterar `packages/shared`, rodar `pnpm build` nele (ou `pnpm dev` em watch) para a API e o front enxergarem a mudança.
+
+## 7. Modelo de dados (já em `apps/api/prisma/schema.prisma`, migration `init` aplicada)
+
+- `Secretaria` (id, nome único)
+- `Usuario` (id, nome, email único, senhaHash, `perfil` SECRETARIA|EDITOR|JORNALISTA, `secretariaId` opcional)
+- `Feriado` (data única `@db.Date`, descricao)
+- `Pauta` (id, secretariaId, criadoPorId, tipo, titulo, descricao, dataEvento?, horaEvento?, local, portaVozNome, portaVozTelefone, status, jornalistaId?, linkPublicado?, motivoArquivamento?, foraAntecedencia, justificativaUrgencia?, enviadaEm, timestamps). Índices em (secretariaId, status), status, jornalistaId, dataEvento.
+- `PautaEvento` (id, pautaId, `tipo` CRIADA|ANALISE_INICIADA|DEVOLVIDA|RESPONDIDA|ACEITA|REATRIBUIDA|PUBLICADA|ARQUIVADA, deStatus?, paraStatus, autorId, observacao?, createdAt). **Fonte da verdade do SLA e do histórico.**
+- Status: `ENVIADA`, `EM_ANALISE`, `DEVOLVIDA`, `ACEITA`, `PUBLICADA`, `ARQUIVADA`.
+- `criadoPorId` é separado de `secretariaId` para permitir que o editor registre uma pauta em nome da secretaria.
+
+**Seed (`pnpm prisma db seed`, já executado com sucesso):** 12 secretarias, usuários de teste, feriados 2026 e 2027 incluindo 14/09 (as datas de 2027 vieram de memória e merecem conferência). Senha de todos: `senha123`.
+
+| E-mail | Perfil |
+|---|---|
+| `editora@secom.test`, `editor@secom.test` | EDITOR |
+| `ana@secom.test`, `bruno@secom.test`, `carla@secom.test` | JORNALISTA |
+| `saude@lagoa.test`, `obras@lagoa.test`, `cultura@lagoa.test` | SECRETARIA (Saúde, Obras, Cultura) |
+
+## 8. Código já existente
+
+### `packages/shared/src/index.ts`
+Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (rejeita `[x]`, `{x}`, `<x>`, `xxx`, "a definir", "preencher", `___`), `normalizarTelefone` (DDD + 8/9 dígitos, aceita +55, rejeita sequências repetidas), schemas Zod: `criarPautaSchema` (EVENTO exige `dataEvento`; data não pode estar no passado), `devolverPautaSchema`, `responderPautaSchema`, `arquivarPautaSchema`, `publicarPautaSchema`.
+
+### `apps/api/src/modules/prazos/`
+- `datas.ts`: funções **puras**: `somarDias`, `dataSaoPaulo`, `ehDiaUtil`, `proximoDiaUtil`, `adicionarDiasUteis`, `contarDiasUteis`, `diasUteisDecorridos`. Recebem `feriados: ReadonlySet<string>`.
+- `regras.ts`: `estaForaDaAntecedencia(tipo, enviadaEm, dataEvento, feriados)` e `calcularTempoSecom(eventos, agora, feriados, prazo=2)` com pausa por devolução.
+- `prazos.spec.ts`: testes cobrindo fim de semana, feriado no meio, 14/09, antecedência 5 vs 4, pausa da secretaria, pauta em aberto, envio no sábado, eventos fora de ordem. **Confirmar que passam:** `cd apps/api && pnpm test prazos`.
+
+## 9. Estado atual
+
+**Feito:** monorepo, docker compose (Postgres), API Nest criada, front Vite criado, schema + migration, pacote `shared` com validações, seed, módulo `prazos` com testes (escrito; execução dos testes ainda a confirmar), commits iniciais.
+
+**A conferir antes de seguir:** `pnpm build` do `shared` e dependência `@lagoa/shared@workspace:*` em `api` e `web`; testes de `prazos` verdes; `git status` limpo.
+
+## 10. Próximos passos (nesta ordem)
+
+1. **`PrismaModule`/`PrismaService`** e **`PrazosService`** fino: carrega feriados do banco (com cache simples) e chama as funções puras.
+2. **Auth:** `POST /auth/login`, JWT em cookie httpOnly, `GET /auth/me`, `JwtAuthGuard`, `RolesGuard` com `@Roles(...)`. Usuário (id, perfil, secretariaId) disponível nos handlers.
+3. **Pautas (coração do desafio):**
+   - **`PautaScopeService`**: único ponto que devolve o filtro do Prisma por usuário (SECRETARIA vê só a própria secretaria; EDITOR vê todas; JORNALISTA vê as atribuídas a ele). **Nenhuma consulta de pauta pode ignorá-lo**, e o relatório também respeita a regra. Pauta de outra secretaria responde **404** (não 403, para não vazar existência).
+   - **Máquina de status em mapa único** (`pauta-transicoes.ts`): estado atual → ação → perfis permitidos → próximo estado. Cada transição grava `PautaEvento` na **mesma transação** do Prisma. Proposta inicial:
+     - `ENVIADA → EM_ANALISE` (EDITOR, iniciar análise)
+     - `EM_ANALISE → DEVOLVIDA` (EDITOR, com pergunta obrigatória)
+     - `DEVOLVIDA → EM_ANALISE` (SECRETARIA dona da pauta, responde; evento `RESPONDIDA`)
+     - `EM_ANALISE → ACEITA` (EDITOR, exige jornalista atribuído)
+     - `ACEITA → ACEITA` com evento `REATRIBUIDA` (EDITOR troca o jornalista)
+     - `ENVIADA|EM_ANALISE|DEVOLVIDA → ARQUIVADA` (EDITOR, motivo obrigatório)
+     - `ACEITA → PUBLICADA` (JORNALISTA atribuído ou EDITOR, exige link)
+   - Ao criar: calcular `foraAntecedencia` no servidor; se verdadeiro, exigir `justificativaUrgencia`; gravar evento `CRIADA`; normalizar telefone.
+   - Endpoints: criar, listar (com filtros por status), detalhe (com histórico e SLA calculado), e uma rota por ação do workflow.
+   - Testes: visibilidade (secretaria A não acessa pauta da B → 404), transições proibidas, SLA via API.
+4. **Front** (mobile-first): login; nova pauta (validação Zod em tempo real, uso confortável no celular); minhas pautas/acompanhamento com status e motivo de recusa; fila do editor com indicação de prazo próximo de estourar; detalhe com histórico; tela do jornalista com tudo reunido; campo de link ao publicar.
+5. **Relatório mensal:** pautas por secretaria, taxa de cumprimento dos 2 prazos (SLA de resposta e antecedência), respeitando o escopo.
+6. **Fechamento:** `DECISOES.md` (premissas acima, escopo, roadmap, trade-offs), `README.md` (como rodar do zero: `docker compose up -d`, `pnpm install`, `pnpm build` no shared, `prisma migrate dev`, seed, start), seed com pautas em vários estados para a demo, roteiro de demo, diagrama simples da arquitetura.
+
+## 11. Cuidados importantes
+
+- **IA erra com discrição** em dias úteis, SLA e escopo. Reler e testar essas partes com atenção.
+- Validação Zod roda no front **e** no back. Campos opcionais vazios devem ir como `undefined`, não `""`.
+- Nunca confiar em `secretariaId`, `status`, `foraAntecedencia` ou `criadoPorId` vindos do corpo da requisição: derivar do usuário autenticado e do servidor.
+- Erros devem ter mensagem clara em português para o usuário final (assessor de secretaria, no celular).
+- Não implementar funcionalidades do roadmap antes de o núcleo estar completo e testado. Congelar o escopo ao fim do dia 3; o dia 4 é para polimento, documentação e ensaio da demo.
+
+## 12. Perguntas que o avaliador provavelmente fará
+
+Por que monolito e não microsserviços? Por que o SLA é calculado a partir de eventos? Como garantiu que uma secretaria não veja pauta de outra? O que acontece com pauta fora dos 5 dias úteis? O que ficou fora do MVP e por quê? Como isso evoluiria para WhatsApp/e-mail, notificações e escala?
