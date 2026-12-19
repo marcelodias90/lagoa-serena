@@ -174,6 +174,10 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - Respostas: `dataEvento` como `YYYY-MM-DD`; `sla` = `{ diasUteis, encerrada, pausada, estourou }` recalculado dos eventos a cada leitura.
 - Testes: `test/unit/pautas/` (varre as 126 combinações ação × status × perfil; escopo por perfil) e `test/e2e/pautas.e2e-spec.ts` (criação, visibilidade 404, fluxo completo até publicar, transições proibidas). O e2e apaga as pautas que cria. A visibilidade passou por **teste de mutação**: removendo o filtro da secretaria, 2 testes quebram.
 
+### `apps/api/src/modules/prazos/` (rota)
+
+- `GET /prazos/antecedencia?dataEvento=` → `{ diasUteis, minimo, foraAntecedencia }`, com a mesma função da criação. Serve o aviso em tempo real do formulário sem duplicar a regra de dias úteis no front.
+
 ### `apps/api/src/modules/relatorios/`
 
 - `GET /relatorios/mensal?mes=AAAA-MM` (EDITOR; sem `mes`, o mês corrente em São Paulo). Pautas **enviadas** no mês (intervalo em São Paulo, UTC-3), filtradas também pelo `PautaScopeService`.
@@ -182,9 +186,22 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - SLA recalculado dos eventos com a mesma `calcularTempoSecom`: o relatório nunca diverge do detalhe da pauta.
 - Testes: `test/unit/relatorios/` e `test/e2e/relatorios.e2e-spec.ts` (403/401, mês inválido, mês vazio, contagem antes/depois, robusto a dados de demo no banco).
 
+### `apps/web/` (front)
+
+- **Proxy:** o front chama `/api/*` na própria origem e o Vite repassa para `localhost:3000` (`API_URL` muda o destino). Com isso o cookie é same-origin e a proteção contra CSRF passa sem CORS. Em produção: proxy reverso no mesmo domínio.
+- `src/api/`: `cliente.ts` (fetch + `ApiError` + `separarErros`, que transforma "campo: mensagem" em erro do campo), `tipos.ts` (formato das respostas) e `hooks.ts` (TanStack Query, chaves em `chaves`).
+- Um 401 em qualquer chamada zera `['eu']` e a `RotaProtegida` volta ao login (configurado no `main.ts`).
+- `src/pages/`:
+  - `Pautas`: uma lista só para os 3 perfis, com abas por perfil e filtro no navegador (cerca de 60 pautas por mês, sem paginação). A fila do editor ordena por urgência.
+  - `NovaPauta`: `criarPautaSchema` do shared em tempo real; o erro aparece depois de sair do campo ou de tentar enviar. O aviso de antecedência vem de `/prazos/antecedencia`. O editor escolhe a secretaria.
+  - `DetalhePauta`: destaques por status, `AcoesPauta`, briefing e histórico.
+  - `Relatorio`: indicadores no topo, tabela no desktop e cartões no celular, com medidores que trazem o número escrito, mais um botão de imprimir.
+- `AcoesPauta`: mostra só o que vem em `acoes` da API, com o formulário de cada ação validado pelo schema do shared. Quando só existe uma ação com formulário (a secretaria respondendo), ele já abre.
+- Textos dos inputs em 16px (evita o zoom do iPhone), botões com 44px de altura mínima, `inputMode` e `autoComplete` no telefone e no e-mail.
+
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal e seed de demo. 66 testes unitários e 27 e2e verdes. Prettier com hook. O front ainda é o modelo do Vite (limpar quando o front começar).
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal e seed de demo. 66 testes unitários e 28 e2e verdes. Prettier com hook. **Front completo** (seção 8, `apps/web`), verificado com capturas de tela no celular e no desktop e com o fluxo inteiro clicado pela interface.
 
 **Variáveis (`apps/api/.env`, modelo em `.env.example`):** `DATABASE_URL`, `JWT_SECRET` (≥ 32 bytes; `openssl rand -base64 32`). O `main.ts` carrega o `.env` com `process.loadEnvFile`.
 
@@ -205,7 +222,7 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
    - Ao criar: calcular `foraAntecedencia` no servidor; se verdadeiro, exigir `justificativaUrgencia`; gravar evento `CRIADA`; normalizar telefone.
    - Endpoints: criar, listar (com filtros por status), detalhe (com histórico e SLA calculado), e uma rota por ação do workflow.
    - Testes: visibilidade (secretaria A não acessa pauta da B → 404), transições proibidas, SLA via API.
-4. **Front** (mobile-first): login; nova pauta (validação Zod em tempo real, uso confortável no celular); minhas pautas/acompanhamento com status e motivo de recusa; fila do editor com indicação de prazo próximo de estourar; detalhe com histórico; tela do jornalista com tudo reunido; campo de link ao publicar.
+4. ~~**Front**~~ (feito; seção 8). Plano original: login; nova pauta (validação Zod em tempo real, uso confortável no celular); minhas pautas/acompanhamento com status e motivo de recusa; fila do editor com indicação de prazo próximo de estourar; detalhe com histórico; tela do jornalista com tudo reunido; campo de link ao publicar.
 5. ~~**Relatório mensal**~~ (feito; seção 8).
 6. **Fechamento:** `DECISOES.md` (premissas acima, escopo, roadmap, trade-offs), `README.md` (como rodar do zero: `docker compose up -d`, `pnpm install`, `pnpm build` no shared, `prisma migrate dev`, seed, start) (incluir `pnpm seed:demo`), roteiro de demo, diagrama simples da arquitetura.
 

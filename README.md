@@ -16,7 +16,7 @@ Sistema para a Secretaria de Comunicação (Secom) da prefeitura de Lagoa Serena
 | -------------------- | ----------------------------------------------------------------------------- |
 | Backend (API)        | **Completo**: login, pautas, fluxo de status, prazos, relatório, seed de demo |
 | Pacote compartilhado | Completo (validações Zod usadas na API e no front)                            |
-| Front (React)        | **Ainda não começou**: `apps/web` é o modelo padrão do Vite                   |
+| Front (React)        | **Completo**: telas da secretaria, do editor, do jornalista e o relatório     |
 
 ## Stack
 
@@ -81,11 +81,28 @@ curl -b /tmp/cookie.txt "http://localhost:3000/relatorios/mensal?mes=2026-12"
 
 ### Front
 
-O front ainda não foi construído. O comando abaixo sobe só a página padrão do Vite, em `http://localhost:5173`:
+Com a API rodando, em outro terminal:
 
 ```bash
-pnpm --filter web dev
+pnpm --filter web dev   # http://localhost:5173
 ```
+
+Abra `http://localhost:5173`. Em desenvolvimento, a tela de login traz atalhos para os usuários de demonstração.
+
+O front chama `/api/*` na própria origem, e o Vite repassa para a API em `http://localhost:3000`. Para apontar outra API, use `API_URL=http://host:porta pnpm --filter web dev`. Com essa configuração, o cookie de sessão e a proteção contra CSRF funcionam sem abrir CORS. Em produção, o mesmo papel é de um proxy reverso servindo o front e a API no mesmo domínio.
+
+**Telas:**
+
+- **Secretaria (celular):**
+  - lista das próprias pautas, com status, prazo e aviso quando a Secom fez uma pergunta;
+  - formulário de nova pauta com validação em tempo real e aviso de antecedência;
+  - detalhe com histórico, a resposta à pergunta, o motivo de arquivamento ou o link da matéria.
+- **Editor:**
+  - fila ordenada por urgência, com o prazo estourado no topo;
+  - ações da pauta: analisar, devolver, aceitar e atribuir, trocar jornalista, arquivar;
+  - registro de pauta em nome de uma secretaria;
+  - relatório mensal, com versão para impressão.
+- **Jornalista:** pautas atribuídas com o briefing completo, telefone do porta-voz que liga com um toque e campo para o link ao publicar.
 
 ## Variáveis de ambiente (`apps/api/.env`)
 
@@ -121,6 +138,8 @@ Todos com a senha `senha123`.
 | `apps/api` | `pnpm exec prisma db seed`          | Recria usuários e feriados; volta todas as senhas a `senha123` |
 | `apps/api` | `pnpm seed:demo`                    | Apaga e recria só as pautas de exemplo (`demo-*`)              |
 | `apps/api` | `pnpm exec prisma studio`           | Interface web para olhar o banco                               |
+| `apps/web` | `pnpm dev`                          | Front com recarga automática (porta 5173)                      |
+| `apps/web` | `pnpm build` / `pnpm lint`          | Build de produção (`dist/`) e ESLint                           |
 | shared     | `pnpm --filter @lagoa/shared dev`   | Rebuild automático do pacote compartilhado                     |
 
 > Depois de mudar `packages/shared`, rode o build dele, ou deixe o `dev` em execução. Sem isso, a API e o front não enxergam a mudança.
@@ -129,24 +148,25 @@ Todos com a senha `senha123`.
 
 Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num cookie httpOnly (`lagoa_sessao`), e erros sempre voltam como `{ statusCode, message }` em português.
 
-| Método e rota                        | Quem                         | Descrição                                                                         |
-| ------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------- |
-| `POST /auth/login`                   | todos                        | Entra e grava o cookie                                                            |
-| `POST /auth/logout`                  | todos                        | Apaga o cookie                                                                    |
-| `GET /auth/me`                       | logado                       | Usuário atual (perfil e secretaria)                                               |
-| `POST /pautas`                       | SECRETARIA, EDITOR           | Cria pauta (o editor informa `secretariaId` para registrar em nome da secretaria) |
-| `GET /pautas?status=`                | logado                       | Lista, respeitando a visibilidade                                                 |
-| `GET /pautas/:id`                    | logado                       | Detalhe com histórico, prazo de resposta (`sla`) e as ações permitidas (`acoes`)  |
-| `POST /pautas/:id/iniciar-analise`   | EDITOR                       | Enviada → Em análise                                                              |
-| `POST /pautas/:id/devolver`          | EDITOR                       | Em análise → Devolvida (`pergunta`)                                               |
-| `POST /pautas/:id/responder`         | SECRETARIA dona              | Devolvida → Em análise (`resposta`)                                               |
-| `POST /pautas/:id/aceitar`           | EDITOR                       | Em análise → Aceita (`jornalistaId`)                                              |
-| `POST /pautas/:id/reatribuir`        | EDITOR                       | Troca o jornalista de uma pauta aceita                                            |
-| `POST /pautas/:id/publicar`          | JORNALISTA atribuído, EDITOR | Aceita → Publicada (`linkPublicado`)                                              |
-| `POST /pautas/:id/arquivar`          | EDITOR                       | Enviada, Em análise ou Devolvida → Arquivada (`motivo`)                           |
-| `GET /jornalistas`                   | EDITOR                       | Lista de jornalistas para atribuir pautas                                         |
-| `GET /secretarias`                   | EDITOR                       | Lista de secretarias para registrar pauta em nome delas                           |
-| `GET /relatorios/mensal?mes=AAAA-MM` | EDITOR                       | Pautas por secretaria e cumprimento dos dois prazos                               |
+| Método e rota                                    | Quem                         | Descrição                                                                         |
+| ------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------- |
+| `POST /auth/login`                               | todos                        | Entra e grava o cookie                                                            |
+| `POST /auth/logout`                              | todos                        | Apaga o cookie                                                                    |
+| `GET /auth/me`                                   | logado                       | Usuário atual (perfil e secretaria)                                               |
+| `POST /pautas`                                   | SECRETARIA, EDITOR           | Cria pauta (o editor informa `secretariaId` para registrar em nome da secretaria) |
+| `GET /pautas?status=`                            | logado                       | Lista, respeitando a visibilidade                                                 |
+| `GET /pautas/:id`                                | logado                       | Detalhe com histórico, prazo de resposta (`sla`) e as ações permitidas (`acoes`)  |
+| `POST /pautas/:id/iniciar-analise`               | EDITOR                       | Enviada → Em análise                                                              |
+| `POST /pautas/:id/devolver`                      | EDITOR                       | Em análise → Devolvida (`pergunta`)                                               |
+| `POST /pautas/:id/responder`                     | SECRETARIA dona              | Devolvida → Em análise (`resposta`)                                               |
+| `POST /pautas/:id/aceitar`                       | EDITOR                       | Em análise → Aceita (`jornalistaId`)                                              |
+| `POST /pautas/:id/reatribuir`                    | EDITOR                       | Troca o jornalista de uma pauta aceita                                            |
+| `POST /pautas/:id/publicar`                      | JORNALISTA atribuído, EDITOR | Aceita → Publicada (`linkPublicado`)                                              |
+| `POST /pautas/:id/arquivar`                      | EDITOR                       | Enviada, Em análise ou Devolvida → Arquivada (`motivo`)                           |
+| `GET /jornalistas`                               | EDITOR                       | Lista de jornalistas para atribuir pautas                                         |
+| `GET /secretarias`                               | EDITOR                       | Lista de secretarias para registrar pauta em nome delas                           |
+| `GET /prazos/antecedencia?dataEvento=AAAA-MM-DD` | logado                       | Dias úteis até o evento (aviso do formulário)                                     |
+| `GET /relatorios/mensal?mes=AAAA-MM`             | EDITOR                       | Pautas por secretaria e cumprimento dos dois prazos                               |
 
 ## Regras que o backend garante
 
@@ -175,7 +195,7 @@ Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num 
 ```bash
 cd apps/api
 pnpm test       # 66 testes unitários
-pnpm test:e2e   # 27 testes e2e (banco local, com o seed base)
+pnpm test:e2e   # 28 testes e2e (banco local, com o seed base)
 ```
 
 Os testes cobrem as partes de risco:
@@ -198,7 +218,11 @@ apps/
     prisma/                 schema, migrations, seed.ts, seed-demo.ts
     test/unit/<módulo>/     testes unitários
     test/e2e/               testes HTTP + banco
-  web/                      React + Vite (a construir)
+  web/                      React + Vite + Tailwind + TanStack Query
+    src/api/                cliente HTTP, tipos e hooks (uma chave de cache por recurso)
+    src/pages/              Login, Pautas, NovaPauta, DetalhePauta, Relatorio
+    src/components/         Layout, ações da pauta, selos e primitivos de UI
+    src/lib/                formatação de datas, telefone e situação do prazo
 packages/
   shared/                   @lagoa/shared: enums, tipos e schemas Zod
 docker-compose.yml          PostgreSQL 16 na porta 5433
@@ -216,13 +240,7 @@ CLAUDE.md                   contexto, premissas e decisões
 
 ## Próximos passos
 
-1. Front mobile-first:
-   - login e envio de pauta com validação em tempo real;
-   - acompanhamento pela secretaria;
-   - fila do editor com os prazos em destaque;
-   - tela do jornalista com tudo reunido;
-   - tela do relatório.
-2. `DECISOES.md`, roteiro de demo e diagrama da arquitetura.
+1. `DECISOES.md`, roteiro de demo e diagrama da arquitetura.
 
 Fora do MVP, ficam para depois:
 
