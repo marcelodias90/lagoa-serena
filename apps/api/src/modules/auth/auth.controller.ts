@@ -1,0 +1,64 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { CurrentUser, Public } from '@nestjs/authentication';
+import type { Response } from 'express';
+import { loginSchema, type LoginInput } from '@lagoa/shared';
+import { AuthService } from './auth.service.js';
+import {
+  COOKIE_SESSAO,
+  DURACAO_SESSAO_MS,
+  type UsuarioAutenticado,
+} from './auth.types.js';
+
+const opcoesCookie = () => ({
+  httpOnly: true, // o JavaScript do navegador não lê o token (protege contra XSS)
+  sameSite: 'lax' as const, // não vai em POST vindo de outro site
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+});
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  async login(
+    @Body({ schema: loginSchema }) body: LoginInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<UsuarioAutenticado> {
+    const usuario = await this.auth.verificarCredenciais(
+      body.email,
+      body.senha,
+    );
+    // Mesma resposta para e-mail inexistente e senha errada.
+    if (!usuario) throw new UnauthorizedException('E-mail ou senha inválidos.');
+
+    res.cookie(COOKIE_SESSAO, this.auth.emitirToken(usuario.id), {
+      ...opcoesCookie(),
+      maxAge: DURACAO_SESSAO_MS,
+    });
+    return usuario;
+  }
+
+  // Público para conseguir limpar o cookie mesmo com a sessão já expirada.
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Res({ passthrough: true }) res: Response): void {
+    res.clearCookie(COOKIE_SESSAO, opcoesCookie());
+  }
+
+  @Get('me')
+  me(@CurrentUser() usuario: UsuarioAutenticado): UsuarioAutenticado {
+    return usuario;
+  }
+}

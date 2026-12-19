@@ -75,15 +75,15 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
 
 ## 5. Stack e ambiente
 
-| Camada      | Escolha                                                                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Front       | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first)                                                                                                      |
-| Back        | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname`                 |
-| Validação   | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio)                                                                               |
-| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito)                                                                                                |
-| Auth        | E-mail/senha (`bcryptjs`), JWT em **cookie httpOnly**, guards do Nest. Perfil e secretaria vão no token                                                                   |
-| Testes      | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Testes **fora do `src`**: unitários em `test/unit/<módulo>/*.spec.ts`, e2e em `test/e2e/*.e2e-spec.ts` |
-| Monorepo    | pnpm workspaces                                                                                                                                                           |
+| Camada      | Escolha                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Front       | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first)                                                                                                                                         |
+| Back        | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname`                                                    |
+| Validação   | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio)                                                                                                                  |
+| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito)                                                                                                                                   |
+| Auth        | `@nestjs/authentication` (pacote oficial): senha com `PasswordHasher` (scrypt), JWT em **cookie httpOnly** (`lagoa_sessao`, 8h). O token leva só o `sub`; perfil e secretaria vêm do banco a cada requisição |
+| Testes      | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Testes **fora do `src`**: unitários em `test/unit/<módulo>/*.spec.ts`, e2e em `test/e2e/*.e2e-spec.ts`                                    |
+| Monorepo    | pnpm workspaces                                                                                                                                                                                              |
 
 **Ambiente do dev:** Windows com Ubuntu no **WSL2**; projeto em `~/projetos/lagoa-serena` (dentro do Linux, não em `/mnt/c`); VS Code no Windows com a extensão WSL. Node v26 e pnpm 12 instalados; Docker funcionando. Se algum pacote reclamar do Node 26, usar `nvm install 24 && nvm use 24`. O pnpm bloqueia scripts de build por padrão: usar `pnpm approve-builds` quando necessário (Prisma, esbuild).
 
@@ -148,14 +148,27 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 
 - `PrismaModule` global com `PrismaService` (estende `PrismaClient`, conecta no `onModuleInit`).
 
+### `apps/api/src/modules/auth/`
+
+- Rotas: `POST /auth/login` (público, 200, grava o cookie), `POST /auth/logout` (público, 204, apaga o cookie), `GET /auth/me`.
+- **Toda rota exige login por padrão**; abrir uma rota exige `@Public()` explícito. Perfil: `@Roles('EDITOR', ...)` na rota ou no controller. No handler: `@CurrentUser()`; em services: `AuthenticationContext` (do `@nestjs/authentication`). Tipo do usuário: `UsuarioLogado` (`@lagoa/shared`), com `{ id, nome, email, perfil, secretaria: { id, nome } | null }`.
+- `auth.module.ts`: `AuthenticationModule.forRoot({ globalGuard: false })` + dois `APP_GUARD` **em ordem**: `AuthenticationGuard` (401) e depois `RolesGuard` (403). Com o guard global automático, o `RolesGuard` rodava antes e respondia 403 a quem nem estava logado (o e2e pegou isso).
+- O `AuthenticationContext` do pacote só é preenchido **depois** dos guards (por um interceptor). Por isso o `JwtCookieProvider` também anexa o usuário à requisição (`anexarUsuario`), e o `RolesGuard` lê dali (`usuarioDaRequisicao`).
+- `AuthService`: `verificarCredenciais` sempre roda `PasswordHasher.verify` (com hash fictício se o e-mail não existe), para o tempo não revelar e-mails cadastrados; `JwtSigner`/`JwtVerifier` do próprio pacote (sem `@nestjs/jwt`). `JWT_SECRET` com menos de 32 bytes impede a API de subir.
+- `app.setup.ts` (`configurarApp`): `StandardSchemaValidationPipe` global (valida `@Body({ schema })` com Zod do shared), `enableCsrfProtection()` e shutdown hooks. Usado pelo `main.ts` **e** pelos e2e.
+- Trade-off do JWT sem estado: o logout apaga o cookie, mas um token copiado vale até expirar (8h). Aceitável no MVP; revogação imediata seria sessão no banco.
+- Testes: `test/unit/auth/` (guard de perfil, credenciais, cookie) e `test/e2e/auth.e2e-spec.ts` (login real, 401 vs 403, CSRF não). Os e2e usam o banco local com o seed (`.env` carregado pelo `vitest.config.e2e.ts`).
+
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed, pacote `shared` com validações, `PrismaModule`, módulo `prazos` (funções puras + `PrazosService`) com 29 testes verdes, Prettier com hook. Código de exemplo do Nest removido; o front ainda é o modelo do Vite (limpar quando o front começar).
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt do `PasswordHasher`), pacote `shared` com validações, `PrismaModule`, módulo `prazos` (funções puras + `PrazosService`), módulo `auth` (login por cookie, `@Roles`). 40 testes unitários e 7 e2e verdes. Prettier com hook. O front ainda é o modelo do Vite (limpar quando o front começar).
+
+**Variáveis (`apps/api/.env`, modelo em `.env.example`):** `DATABASE_URL`, `JWT_SECRET` (≥ 32 bytes; `openssl rand -base64 32`). O `main.ts` carrega o `.env` com `process.loadEnvFile`.
 
 ## 10. Próximos passos (nesta ordem)
 
 1. ~~`PrismaModule`/`PrismaService` e `PrazosService`~~ (feito).
-2. **Auth:** `POST /auth/login`, JWT em cookie httpOnly, `GET /auth/me`, `JwtAuthGuard`, `RolesGuard` com `@Roles(...)`. Usuário (id, perfil, secretariaId) disponível nos handlers.
+2. ~~Auth~~ (feito). Pendente: filtro global de exceções para traduzir as mensagens padrão em inglês do Nest/pacote (ex.: 401 sem cookie responde `"Unauthorized"`, CSRF responde em inglês).
 3. **Pautas (coração do desafio):**
    - **`PautaScopeService`**: único ponto que devolve o filtro do Prisma por usuário (SECRETARIA vê só a própria secretaria; EDITOR vê todas; JORNALISTA vê as atribuídas a ele). **Nenhuma consulta de pauta pode ignorá-lo**, e o relatório também respeita a regra. Pauta de outra secretaria responde **404** (não 403, para não vazar existência).
    - **Máquina de status em mapa único** (`pauta-transicoes.ts`): estado atual → ação → perfis permitidos → próximo estado. Cada transição grava `PautaEvento` na **mesma transação** do Prisma. Proposta inicial:

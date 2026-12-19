@@ -1,5 +1,5 @@
 import { PrismaClient, Perfil } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import { PasswordHasher } from '@nestjs/authentication';
 
 const prisma = new PrismaClient();
 
@@ -46,7 +46,8 @@ const FERIADOS: [string, string][] = [
 ];
 
 async function main() {
-  const senhaHash = await bcrypt.hash('senha123', 10);
+  // Mesmo algoritmo (scrypt) que a API usa no login.
+  const senhaHash = await new PasswordHasher().hash('senha123');
 
   const secretarias: Record<string, string> = {};
   for (const nome of SECRETARIAS) {
@@ -100,7 +101,7 @@ async function main() {
   for (const u of usuarios) {
     await prisma.usuario.upsert({
       where: { email: u.email },
-      update: {},
+      update: { senhaHash }, // reexecutar o seed volta a senha para senha123
       create: {
         nome: u.nome,
         email: u.email,
