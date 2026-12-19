@@ -140,6 +140,7 @@ Todos com a senha `senha123`.
 | `apps/api` | `pnpm exec prisma studio`           | Interface web para olhar o banco                               |
 | `apps/web` | `pnpm dev`                          | Front com recarga automática (porta 5173)                      |
 | `apps/web` | `pnpm build` / `pnpm lint`          | Build de produção (`dist/`) e ESLint                           |
+| `apps/web` | `pnpm test:e2e`                     | Testes e2e do front com Playwright                             |
 | shared     | `pnpm --filter @lagoa/shared dev`   | Rebuild automático do pacote compartilhado                     |
 
 > Depois de mudar `packages/shared`, rode o build dele, ou deixe o `dev` em execução. Sem isso, a API e o front não enxergam a mudança.
@@ -208,6 +209,28 @@ Os testes cobrem as partes de risco:
 
 Os e2e apagam as pautas que criam e funcionam com ou sem as pautas de demo no banco.
 
+### Front (Playwright, navegador de verdade)
+
+```bash
+cd apps/web
+pnpm exec playwright install chromium   # só na primeira vez
+pnpm test:e2e                           # 13 testes, no tamanho de um celular
+```
+
+Precisam do banco no ar com o seed base. O Playwright sobe a API e o front sozinho, ou reaproveita os que já estiverem rodando.
+
+O que os testes cobrem:
+
+- **Fluxo completo com quatro pessoas:** envio, análise, devolução, resposta, aceite e publicação.
+- **Visibilidade:** outra secretaria vê "não encontrada" e o jornalista não atribuído não vê a pauta.
+- **Formulário:** validação ao sair do campo, aviso de antecedência vindo da API, telefone inválido e registro pelo editor.
+- **Sessão:** login e logout, e a secretaria não abre o relatório.
+- **Layout:** nada passa da largura do celular.
+
+As pautas de teste têm título `E2E · ...`. O script `pnpm e2e:limpar` da API, chamado antes e depois da suíte, apaga essas pautas.
+
+Se falhar, `pnpm exec playwright show-report` mostra a captura de tela e o trace.
+
 ## Estrutura
 
 ```
@@ -223,6 +246,7 @@ apps/
     src/pages/              Login, Pautas, NovaPauta, DetalhePauta, Relatorio
     src/components/         Layout, ações da pauta, selos e primitivos de UI
     src/lib/                formatação de datas, telefone e situação do prazo
+    test/e2e/               testes Playwright (fluxo, formulário, sessão, layout)
 packages/
   shared/                   @lagoa/shared: enums, tipos e schemas Zod
 docker-compose.yml          PostgreSQL 16 na porta 5433

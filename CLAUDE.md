@@ -197,6 +197,8 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
   - `DetalhePauta`: destaques por status, `AcoesPauta`, briefing e histórico.
   - `Relatorio`: indicadores no topo, tabela no desktop e cartões no celular, com medidores que trazem o número escrito, mais um botão de imprimir.
 - `AcoesPauta`: mostra só o que vem em `acoes` da API, com o formulário de cada ação validado pelo schema do shared. Quando só existe uma ação com formulário (a secretaria respondendo), ele já abre.
+- **Testes e2e do front** (`apps/web/test/e2e/`, `pnpm test:e2e`): Playwright em tamanho de celular (Pixel 7), em série, contra a API e o banco reais. O `webServer` sobe a API e o Vite ou reaproveita os que já estão no ar. `apoio.ts` reúne login, criação de pauta pela tela e a checagem de rolagem lateral. Pautas de teste têm título `E2E · `, e o `globalSetup` chama `pnpm --dir ../api e2e:limpar` (`prisma/limpar-e2e.ts`) antes e depois. São 13 testes: fluxo completo com quatro sessões, visibilidade, formulário, sessão e layout no celular.
+- Bug que o e2e pegou: `qc.clear()` no login e no logout removia a consulta `['eu']`, e os componentes inscritos não viam o `null`, então o "Sair" não voltava ao login. Agora `trocarUsuario` grava o usuário e remove só as outras consultas.
 - Textos dos inputs em 16px (evita o zoom do iPhone), botões com 44px de altura mínima, `inputMode` e `autoComplete` no telefone e no e-mail.
 
 ## 9. Estado atual
