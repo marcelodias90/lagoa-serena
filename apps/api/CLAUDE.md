@@ -9,6 +9,7 @@
 - Prazo total: **4 dias** de trabalho. Escopo enxuto e bem acabado vale mais que muitas funcionalidades pela metade.
 - Idioma: português do Brasil (conversa, `DECISOES.md`, README, mensagens de erro ao usuário). Nomes de código em português para o domínio (Pauta, Secretaria, Feriado), como já está no schema.
 - Commits pequenos e frequentes, mensagens no padrão `tipo(escopo): descrição` (ex.: `feat(prazos): ...`).
+- **Todo arquivo fica formatado com Prettier.** Config única na raiz (`.prettierrc`, `.prettierignore`). Um hook do Claude Code (`.claude/settings.json` → `.claude/hooks/prettier.sh`) formata cada arquivo editado; `pnpm format` / `pnpm format:check` na raiz cobrem o repo inteiro.
 - Testes **só onde há risco**: dias úteis, SLA com pausa, visibilidade por secretaria, transições de status. O resto, testes mínimos.
 - Não superengenhar: são cerca de 60 pautas por mês. O desafio é clareza de processo e regra de negócio correta, não escala.
 - Registre toda premissa e decisão relevante no `DECISOES.md` (ainda a criar).
@@ -20,6 +21,7 @@ Lagoa Serena é uma cidade fictícia (~280 mil habitantes). A prefeitura tem 12 
 **Hoje:** as secretarias sugerem pautas (~60/mês) por 3 grupos de WhatsApp, e-mail, telefone e ofício. Os editores decidem o que vira matéria, passam a pauta a um jornalista, devolvem à secretaria com pergunta quando falta informação, ou arquivam. O controle é uma planilha que só os editores atualizam.
 
 **Acordos existentes (hoje sem medição):**
+
 - Pauta de **evento** deve chegar com pelo menos **5 dias úteis** de antecedência.
 - A Secom responde toda sugestão em até **2 dias úteis**.
 - Quando a pauta volta para a secretaria com pergunta, **o tempo parado lá não conta contra a Secom**.
@@ -27,15 +29,15 @@ Lagoa Serena é uma cidade fictícia (~280 mil habitantes). A prefeitura tem 12 
 
 **Dores ouvidas, e o que está por trás:**
 
-| Fala | Causa real |
-|---|---|
-| "Perdi pauta boa, a mensagem subiu na conversa" | Não há fonte única. Cinco canais, nenhum com histórico confiável. |
-| "Metade chega sem o básico, até `[telefone]` do modelo" | Template em texto livre não valida. |
-| "Não sei quem cumpre o prazo" | Os acordos existem só no papel. |
-| "Fico ligando para saber se vai sair" (Saúde) | A secretaria não enxerga o status nem o motivo de recusa. Também quer o link da matéria publicada. |
-| "Ação nossa circulou entre secretarias antes do anúncio" (Obras) | Falta controle de acesso por secretaria. Risco institucional. |
-| "Só sei que a pauta é minha quando o editor chama" | O jornalista não tem fila nem briefing reunido. |
-| "Monto o relatório do prefeito na mão" | Sem dado estruturado. Se o fluxo for registrado, o relatório sai de graça. |
+| Fala                                                             | Causa real                                                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| "Perdi pauta boa, a mensagem subiu na conversa"                  | Não há fonte única. Cinco canais, nenhum com histórico confiável.                                  |
+| "Metade chega sem o básico, até `[telefone]` do modelo"          | Template em texto livre não valida.                                                                |
+| "Não sei quem cumpre o prazo"                                    | Os acordos existem só no papel.                                                                    |
+| "Fico ligando para saber se vai sair" (Saúde)                    | A secretaria não enxerga o status nem o motivo de recusa. Também quer o link da matéria publicada. |
+| "Ação nossa circulou entre secretarias antes do anúncio" (Obras) | Falta controle de acesso por secretaria. Risco institucional.                                      |
+| "Só sei que a pauta é minha quando o editor chama"               | O jornalista não tem fila nem briefing reunido.                                                    |
+| "Monto o relatório do prefeito na mão"                           | Sem dado estruturado. Se o fluxo for registrado, o relatório sai de graça.                         |
 
 **Usuários:** assessor de secretaria (envia pelo celular e acompanha), editor (triagem, devolve, arquiva, atribui), jornalista (fila "minhas pautas" com tudo reunido, registra a publicação), secretário de Comunicação (visão geral e relatório mensal; no MVP usa o perfil EDITOR).
 
@@ -44,6 +46,7 @@ Lagoa Serena é uma cidade fictícia (~280 mil habitantes). A prefeitura tem 12 
 Aplicação web focada no fluxo (monolito modular). Cortamos integração com WhatsApp/e-mail, triagem por IA e plataforma completa para o roadmap.
 
 **MVP (entra):**
+
 1. Login com 3 perfis: SECRETARIA, EDITOR, JORNALISTA.
 2. Envio de pauta pelo celular (formulário mobile-first) com validação forte.
 3. Fluxo de status com histórico completo de eventos.
@@ -64,7 +67,7 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
 - **Pauta fora dos 5 dias úteis não é bloqueada.** O servidor marca `foraAntecedencia = true` e exige `justificativaUrgencia`. Isso alimenta o relatório sem travar urgências reais.
 - **`foraAntecedencia` é calculado pelo servidor** (depende do calendário de feriados). Nunca vem do formulário.
 - **SLA da Secom (2 dias úteis):** o relógio corre enquanto a pauta está com a Secom (`ENVIADA`, `EM_ANALISE`). **Pausa** em `DEVOLVIDA` e **retoma** quando a secretaria responde. **Para** na decisão final (`ACEITA` ou `ARQUIVADA`). Cumprido se o total, descontadas as pausas, for ≤ 2 dias úteis. O tempo é **calculado a partir dos eventos**, nunca guardado em campo editável.
-- **Convenção de contagem:** conta dias úteis *depois* do dia inicial, *até e incluindo* o final. Enviada segunda e decidida quarta = 2. Mesmo dia = 0. Se o início cai em dia não útil, o relógio começa no próximo dia útil. Antecedência: enviada segunda, evento na segunda seguinte = 5 (atende).
+- **Convenção de contagem:** conta dias úteis _depois_ do dia inicial, _até e incluindo_ o final. Enviada segunda e decidida quarta = 2. Mesmo dia = 0. Se o início cai em dia não útil, o relógio começa no próximo dia útil. Antecedência: enviada segunda, evento na segunda seguinte = 5 (atende).
 - **Datas** tratadas como `YYYY-MM-DD` no fuso `America/Sao_Paulo`.
 - **Carnaval e Corpus Christi** são ponto facultativo e **não** entram como feriado no seed. A lista de feriados é uma tabela configurável.
 - **Publicada:** como não há integração com o site, o jornalista informa o link ao marcar a pauta como publicada.
@@ -72,15 +75,15 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
 
 ## 5. Stack e ambiente
 
-| Camada | Escolha |
-|---|---|
-| Front | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first) |
-| Back | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname` |
-| Validação | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio) |
-| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito) |
-| Auth | E-mail/senha (`bcryptjs`), JWT em **cookie httpOnly**, guards do Nest. Perfil e secretaria vão no token |
-| Testes | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Unitários em `*.spec.ts` ao lado do código, e2e em `test/` |
-| Monorepo | pnpm workspaces |
+| Camada      | Escolha                                                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Front       | React + Vite + TypeScript + Tailwind + TanStack Query (mobile-first)                                                                                      |
+| Back        | NestJS 12 + TypeScript em **ESM** (o Nest 12 é publicado só como ESM). Imports relativos terminam em `.js`; `import.meta.dirname` no lugar de `__dirname` |
+| Validação   | Zod, em `@lagoa/shared`, usada no front e no back (considerar `nestjs-zod` ou pipe próprio)                                                               |
+| Banco / ORM | PostgreSQL 16 (docker compose) + Prisma **6** (versão fixada de propósito)                                                                                |
+| Auth        | E-mail/senha (`bcryptjs`), JWT em **cookie httpOnly**, guards do Nest. Perfil e secretaria vão no token                                                   |
+| Testes      | Vitest (padrão do Nest em ESM; `vi.fn()` no lugar de `jest.fn()`). Unitários em `*.spec.ts` ao lado do código, e2e em `test/`                             |
+| Monorepo    | pnpm workspaces                                                                                                                                           |
 
 **Ambiente do dev:** Windows com Ubuntu no **WSL2**; projeto em `~/projetos/lagoa-serena` (dentro do Linux, não em `/mnt/c`); VS Code no Windows com a extensão WSL. Node v26 e pnpm 12 instalados; Docker funcionando. Se algum pacote reclamar do Node 26, usar `nvm install 24 && nvm use 24`. O pnpm bloqueia scripts de build por padrão: usar `pnpm approve-builds` quando necessário (Prisma, esbuild).
 
@@ -120,18 +123,20 @@ Depois de alterar `packages/shared`, rodar `pnpm build` nele (ou `pnpm dev` em w
 
 **Seed (`pnpm prisma db seed`, já executado com sucesso):** 12 secretarias, usuários de teste, feriados 2026 e 2027 incluindo 14/09 (as datas de 2027 vieram de memória e merecem conferência). Senha de todos: `senha123`.
 
-| E-mail | Perfil |
-|---|---|
-| `editora@secom.test`, `editor@secom.test` | EDITOR |
-| `ana@secom.test`, `bruno@secom.test`, `carla@secom.test` | JORNALISTA |
+| E-mail                                                       | Perfil                             |
+| ------------------------------------------------------------ | ---------------------------------- |
+| `editora@secom.test`, `editor@secom.test`                    | EDITOR                             |
+| `ana@secom.test`, `bruno@secom.test`, `carla@secom.test`     | JORNALISTA                         |
 | `saude@lagoa.test`, `obras@lagoa.test`, `cultura@lagoa.test` | SECRETARIA (Saúde, Obras, Cultura) |
 
 ## 8. Código já existente
 
 ### `packages/shared/src/index.ts`
+
 Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (rejeita `[x]`, `{x}`, `<x>`, `xxx`, "a definir", "preencher", `___`), `normalizarTelefone` (DDD + 8/9 dígitos, aceita +55, rejeita sequências repetidas), schemas Zod: `criarPautaSchema` (EVENTO exige `dataEvento`; data não pode estar no passado), `devolverPautaSchema`, `responderPautaSchema`, `arquivarPautaSchema`, `publicarPautaSchema`.
 
 ### `apps/api/src/modules/prazos/`
+
 - `datas.ts`: funções **puras**: `somarDias`, `dataSaoPaulo`, `ehDiaUtil`, `proximoDiaUtil`, `adicionarDiasUteis`, `contarDiasUteis`, `diasUteisDecorridos`. Recebem `feriados: ReadonlySet<string>`.
 - `regras.ts`: `estaForaDaAntecedencia(tipo, enviadaEm, dataEvento, feriados)` e `calcularTempoSecom(eventos, agora, feriados, prazo=2)` com pausa por devolução.
 - `prazos.spec.ts`: testes cobrindo fim de semana, feriado no meio, 14/09, antecedência 5 vs 4, pausa da secretaria, pauta em aberto, envio no sábado, eventos fora de ordem. **Confirmar que passam:** `cd apps/api && pnpm test prazos`.

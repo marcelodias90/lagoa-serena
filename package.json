@@ -1,5 +1,11 @@
 {
   "name": "lagoa-serena",
   "private": true,
-  "scripts": {}
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
 }
