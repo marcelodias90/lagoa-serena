@@ -84,7 +84,7 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
 
 **Ambiente do dev:** Windows com Ubuntu no **WSL2**; projeto em `~/projetos/lagoa-serena` (dentro do Linux, não em `/mnt/c`); VS Code no Windows com a extensão WSL. Node v26 e pnpm 12 instalados; Docker funcionando. Se algum pacote reclamar do Node 26, usar `nvm install 24 && nvm use 24`. O pnpm bloqueia scripts de build por padrão: usar `pnpm approve-builds` quando necessário (Prisma, esbuild).
 
-**Banco local:** `postgresql://secom:secom@localhost:5432/lagoa_serena?schema=public` (variável `DATABASE_URL` em `apps/api/.env`). Suba com `docker compose up -d` na raiz.
+**Banco local:** `postgresql://secom:secom@localhost:5433/lagoa_serena?schema=public` (variável `DATABASE_URL` em `apps/api/.env`). Suba com `docker compose up -d` na raiz. A porta é **5433** de propósito: o WSL do dev tem um PostgreSQL nativo ocupando a 5432.
 
 ## 6. Estrutura do repositório
 
