@@ -183,3 +183,44 @@ export type PublicarPautaInput = z.infer<typeof publicarPautaSchema>;
 export type AceitarPautaInput = z.infer<typeof aceitarPautaSchema>;
 export type ReatribuirPautaInput = z.infer<typeof reatribuirPautaSchema>;
 export type ListarPautasQuery = z.infer<typeof listarPautasQuerySchema>;
+
+// ---------- Relatório mensal ----------
+
+export const relatorioMensalQuerySchema = z.object({
+  // Sem o parâmetro, a API usa o mês corrente em São Paulo.
+  mes: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês inválido (use AAAA-MM)')
+    .optional(),
+});
+export type RelatorioMensalQuery = z.infer<typeof relatorioMensalQuerySchema>;
+
+export interface IndicadorRespostaSecom {
+  cumpridas: number; // decididas em até 2 dias úteis
+  estouradas: number; // passaram de 2 dias úteis (decididas ou não)
+  emAndamento: number; // ainda sem decisão e dentro do prazo
+  percentualCumprido: number | null; // cumpridas / (cumpridas + estouradas)
+}
+
+export interface IndicadorAntecedencia {
+  eventos: number;
+  noPrazo: number;
+  foraDoPrazo: number;
+  percentualNoPrazo: number | null;
+}
+
+export interface LinhaRelatorio {
+  total: number;
+  porStatus: Record<StatusPauta, number>;
+  respostaSecom: IndicadorRespostaSecom;
+  antecedencia: IndicadorAntecedencia;
+}
+
+export interface RelatorioMensal {
+  mes: string; // AAAA-MM
+  geradoEm: string;
+  secretarias: (LinhaRelatorio & {
+    secretaria: { id: string; nome: string };
+  })[];
+  total: LinhaRelatorio;
+}
