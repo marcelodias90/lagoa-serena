@@ -1,0 +1,121 @@
+import { z } from "zod";
+
+export const PERFIS = ["SECRETARIA", "EDITOR", "JORNALISTA"] as const;
+export const TIPOS_PAUTA = ["EVENTO", "INFORMATIVO"] as const;
+export const STATUS_PAUTA = [
+  "ENVIADA",
+  "EM_ANALISE",
+  "DEVOLVIDA",
+  "ACEITA",
+  "PUBLICADA",
+  "ARQUIVADA",
+] as const;
+
+export type Perfil = (typeof PERFIS)[number];
+export type TipoPauta = (typeof TIPOS_PAUTA)[number];
+export type StatusPauta = (typeof STATUS_PAUTA)[number];
+
+// Texto de modelo não preenchido: [telefone], {local}, <nome>, xxx, "a definir"...
+const PLACEHOLDER =
+  /(\[[^\]]*\]|\{[^}]*\}|<[^>]*>|\bx{3,}\b|\ba definir\b|\bpreencher\b|\bnome aqui\b|\btbd\b|_{3,})/i;
+
+export const temPlaceholder = (v: string) => PLACEHOLDER.test(v);
+
+const textoLimpo = (campo: string, min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(min, `${campo} é obrigatório (mínimo ${min} caracteres)`)
+    .max(max, `${campo} muito longo (máximo ${max})`)
+    .refine(
+      (v) => !temPlaceholder(v),
+      `${campo} parece ter texto de modelo sem preencher`,
+    );
+
+// Retorna só os dígitos (DDD + número) ou null se o telefone for inválido.
+export function normalizarTelefone(valor: string): string | null {
+  let d = valor.replace(/\D/g, "");
+  if (d.startsWith("55") && (d.length === 12 || d.length === 13))
+    d = d.slice(2);
+  if (d.length !== 10 && d.length !== 11) return null;
+  if (Number(d.slice(0, 2)) < 11) return null;
+  const numero = d.slice(2);
+  if (numero.length === 9 && numero[0] !== "9") return null;
+  if (numero.length === 8 && !/[2-5]/.test(numero[0])) return null;
+  if (/^(\d)\1+$/.test(numero)) return null; // 99999999, 000000000...
+  return d;
+}
+
+export const hojeSaoPaulo = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+    new Date(),
+  );
+
+function dataExiste(v: string) {
+  const [y, m, d] = v.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+const dataFutura = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida")
+  .refine(dataExiste, "Data inválida")
+  .refine((v) => v >= hojeSaoPaulo(), "A data não pode estar no passado");
+
+export const criarPautaSchema = z
+  .object({
+    tipo: z.enum(TIPOS_PAUTA),
+    titulo: textoLimpo("Título", 5, 120),
+    descricao: textoLimpo("Descrição", 20, 2000),
+    dataEvento: dataFutura.optional(),
+    horaEvento: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (use HH:MM)")
+      .optional(),
+    local: textoLimpo("Local", 3, 200),
+    portaVozNome: textoLimpo("Porta-voz", 3, 120),
+    portaVozTelefone: z
+      .string()
+      .trim()
+      .refine(
+        (v) => normalizarTelefone(v) !== null,
+        "Telefone inválido. Use DDD + número, ex.: (31) 98888-7777",
+      ),
+    justificativaUrgencia: z.string().trim().max(500).optional(),
+  })
+  .superRefine((d, ctx) => {
+    if (d.tipo === "EVENTO" && !d.dataEvento) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["dataEvento"],
+        message: "Informe a data do evento",
+      });
+    }
+  });
+
+export type CriarPautaInput = z.infer<typeof criarPautaSchema>;
+
+export const devolverPautaSchema = z.object({
+  pergunta: textoLimpo("Pergunta", 10, 1000),
+});
+
+export const responderPautaSchema = z.object({
+  resposta: textoLimpo("Resposta", 3, 2000),
+});
+
+export const arquivarPautaSchema = z.object({
+  motivo: textoLimpo("Motivo", 10, 1000),
+});
+
+export const publicarPautaSchema = z.object({
+  linkPublicado: z
+    .string()
+    .trim()
+    .url("Link inválido")
+    .startsWith("http", "Use um link http(s)"),
+});
