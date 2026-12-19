@@ -51,10 +51,7 @@ export function useEntrar() {
   return useMutation({
     mutationFn: (dados: LoginInput) =>
       api<UsuarioLogado>('/auth/login', { method: 'POST', body: dados }),
-    onSuccess: (usuario) => {
-      qc.clear(); // nada do usuário anterior fica em cache
-      qc.setQueryData(chaves.eu, usuario);
-    },
+    onSuccess: (usuario) => trocarUsuario(qc, usuario),
   });
 }
 
@@ -62,11 +59,17 @@ export function useSair() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
-    onSettled: () => {
-      qc.clear();
-      qc.setQueryData(chaves.eu, null);
-    },
+    onSettled: () => trocarUsuario(qc, null),
   });
+}
+
+// Troca o usuário da sessão sem deixar nada do anterior em cache.
+// Não usar qc.clear(): ele remove também a consulta ['eu'], e os componentes
+// já inscritos nela ficariam presos à cópia antiga, sem ver a mudança (o
+// "Sair" não voltava ao login; o teste e2e pegou).
+function trocarUsuario(qc: QueryClient, usuario: UsuarioLogado | null) {
+  qc.setQueryData(chaves.eu, usuario);
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== chaves.eu[0] });
 }
 
 // Sessão expirou no meio do uso (401 em qualquer chamada): volta ao login.
