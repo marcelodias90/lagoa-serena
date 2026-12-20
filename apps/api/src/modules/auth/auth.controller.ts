@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Ip,
   Post,
   Res,
   UnauthorizedException,
@@ -11,6 +12,7 @@ import { CurrentUser, Public } from '@nestjs/authentication';
 import type { Response } from 'express';
 import { loginSchema, type LoginInput } from '@lagoa/shared';
 import { AuthService } from './auth.service.js';
+import { LimiteLoginService, LoginBloqueado } from './limite-login.js';
 import {
   COOKIE_SESSAO,
   DURACAO_SESSAO_MS,
@@ -26,7 +28,10 @@ const opcoesCookie = () => ({
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly limite: LimiteLoginService,
+  ) {}
 
   @Public()
   @Post('login')
@@ -34,13 +39,25 @@ export class AuthController {
   async login(
     @Body({ schema: loginSchema }) body: LoginInput,
     @Res({ passthrough: true }) res: Response,
+    @Ip() ip: string,
   ): Promise<UsuarioAutenticado> {
+    // Bloqueado: nem confere a senha (poupa o scrypt) e diz quanto esperar.
+    const espera = this.limite.espera(body.email, ip);
+    if (espera > 0) {
+      res.setHeader('Retry-After', String(Math.ceil(espera / 1000)));
+      throw new LoginBloqueado(espera);
+    }
+
     const usuario = await this.auth.verificarCredenciais(
       body.email,
       body.senha,
     );
     // Mesma resposta para e-mail inexistente e senha errada.
-    if (!usuario) throw new UnauthorizedException('E-mail ou senha inválidos.');
+    if (!usuario) {
+      this.limite.registrarFalha(body.email, ip);
+      throw new UnauthorizedException('E-mail ou senha inválidos.');
+    }
+    this.limite.registrarSucesso(body.email);
 
     res.cookie(COOKIE_SESSAO, this.auth.emitirToken(usuario.id), {
       ...opcoesCookie(),

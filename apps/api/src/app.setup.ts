@@ -13,5 +13,12 @@ export function configurarApp(app: INestApplication): INestApplication {
   // Recusa POST/PATCH/DELETE vindos de outro site (o cookie de sessão iria junto).
   app.enableCsrfProtection();
   app.enableShutdownHooks();
+  // Atrás de um proxy (nginx no Docker), req.ip seria sempre o do proxy e o
+  // limite de login por IP bloquearia todo mundo junto. Confia no
+  // X-Forwarded-For só quando quem conecta é local ou de rede privada.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .set('trust proxy', 'loopback, linklocal, uniquelocal');
   return app;
 }

@@ -121,6 +121,20 @@ describe('Auth (e2e)', () => {
     expect(rotaInexistente.body.message).toBe('Recurso não encontrado.');
   });
 
+  it('5 senhas erradas bloqueiam o e-mail por 15 minutos (429)', async () => {
+    for (let i = 0; i < 5; i++) {
+      await login('carla@secom.test', 'errada').expect(401);
+    }
+    // Bloqueado até com a senha certa; e diz quanto esperar.
+    const res = await login('carla@secom.test').expect(429);
+    expect(res.body.message).toBe(
+      'Muitas tentativas de login sem sucesso. Aguarde 15 minutos e tente de novo.',
+    );
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(14 * 60);
+    // Só aquele e-mail: os outros entram normalmente.
+    await login('bruno@secom.test').expect(200);
+  });
+
   it('logout apaga o cookie', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/logout')

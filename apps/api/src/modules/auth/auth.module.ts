@@ -7,6 +7,7 @@ import {
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtCookieProvider } from './jwt-cookie.provider.js';
+import { LimiteLoginService } from './limite-login.js';
 import { RolesGuard } from './roles.guard.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { RolesGuard } from './roles.guard.js';
   providers: [
     AuthService,
     JwtCookieProvider,
+    LimiteLoginService,
     // Guards globais rodam na ordem em que são registrados:
     // 1) autenticação: toda rota exige login, salvo as @Public() (401);
     // 2) perfil: confere @Roles com o usuário já carregado (403).
