@@ -22,7 +22,7 @@ export class RelatoriosService {
     mes = hojeSaoPaulo().slice(0, 7),
   ): Promise<RelatorioMensal> {
     const { inicio, fim } = intervaloDoMes(mes);
-    const [secretarias, pautas, feriados] = await Promise.all([
+    const [secretarias, pautas, feriados, avisos] = await Promise.all([
       this.prisma.secretaria.findMany({
         orderBy: { nome: 'asc' },
         select: { id: true, nome: true },
@@ -44,6 +44,7 @@ export class RelatoriosService {
         },
       }),
       this.prazos.feriados(),
+      this.prazos.avisosCalendario(),
     ]);
 
     const agora = new Date();
@@ -54,6 +55,6 @@ export class RelatoriosService {
         sla: calcularTempoSecom(eventos, agora, feriados),
       })),
     );
-    return { mes, geradoEm: agora.toISOString(), ...relatorio };
+    return { mes, geradoEm: agora.toISOString(), avisos, ...relatorio };
   }
 }

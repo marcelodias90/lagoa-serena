@@ -70,6 +70,11 @@ export function Relatorio() {
 
       {isPending && <Carregando />}
       {error && <Aviso tom="erro">Não foi possível gerar o relatório.</Aviso>}
+      {data?.avisos.map((a) => (
+        <Aviso key={a} tom="alerta" titulo="Calendário de feriados incompleto">
+          {a}
+        </Aviso>
+      ))}
       {data && <Conteudo r={data} />}
     </div>
   );

@@ -93,3 +93,16 @@ export function calcularTempoSecom(
 
   return { diasUteis: total, encerrada, pausada, estourou: total > prazo };
 }
+
+// Anos (o atual e o próximo) sem nenhum feriado cadastrado. Sem eles o
+// cálculo não falha: conta feriado como dia útil, em silêncio. Por isso avisa
+// com um ano de folga, antes de um evento daquele ano aparecer.
+export function anosSemFeriados(feriados: Feriados, hoje: DataISO): number[] {
+  const ano = Number(hoje.slice(0, 4));
+  return [ano, ano + 1].filter(
+    (a) => ![...feriados].some((f) => f.startsWith(`${a}-`)),
+  );
+}
+
+export const avisoAnoSemFeriados = (ano: number) =>
+  `Nenhum feriado cadastrado para ${ano}. Até alguém cadastrar, os prazos desse ano contam feriados como dias úteis.`;

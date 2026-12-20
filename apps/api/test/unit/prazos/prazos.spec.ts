@@ -7,6 +7,7 @@ import {
   proximoDiaUtil,
 } from '../../../src/modules/prazos/datas.js';
 import {
+  anosSemFeriados,
   calcularTempoSecom,
   estaForaDaAntecedencia,
 } from '../../../src/modules/prazos/regras.js';
@@ -327,5 +328,22 @@ describe('calcularTempoSecom', () => {
       pausada: false,
       estourou: false,
     });
+  });
+});
+
+describe('anosSemFeriados', () => {
+  const feriados = new Set(['2026-09-14', '2027-09-14']);
+
+  it('nada a avisar quando o ano atual e o próximo têm feriados', () => {
+    expect(anosSemFeriados(feriados, '2026-12-20')).toEqual([]);
+  });
+
+  it('avisa o próximo ano com um ano de folga', () => {
+    expect(anosSemFeriados(feriados, '2027-01-04')).toEqual([2028]);
+  });
+
+  it('avisa os dois anos quando a tabela está vazia ou velha', () => {
+    expect(anosSemFeriados(new Set(), '2026-03-02')).toEqual([2026, 2027]);
+    expect(anosSemFeriados(feriados, '2029-06-01')).toEqual([2029, 2030]);
   });
 });

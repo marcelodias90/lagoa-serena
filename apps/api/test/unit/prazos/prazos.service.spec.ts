@@ -58,3 +58,17 @@ describe('PrazosService', () => {
     expect(findMany).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('PrazosService.avisosCalendario', () => {
+  it('avisa em português o ano sem feriados cadastrados', async () => {
+    const { service } = criar(['2026-09-14', '2027-09-14']);
+    expect(
+      await service.avisosCalendario(new Date('2026-12-20T12:00:00-03:00')),
+    ).toEqual([]);
+    expect(
+      await service.avisosCalendario(new Date('2027-03-01T12:00:00-03:00')),
+    ).toEqual([
+      'Nenhum feriado cadastrado para 2028. Até alguém cadastrar, os prazos desse ano contam feriados como dias úteis.',
+    ]);
+  });
+});

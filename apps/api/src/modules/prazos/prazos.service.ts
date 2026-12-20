@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Antecedencia } from '@lagoa/shared';
 import {
@@ -11,6 +15,8 @@ import {
 import {
   ANTECEDENCIA_MINIMA_DIAS_UTEIS,
   EventoSla,
+  anosSemFeriados,
+  avisoAnoSemFeriados,
   ResultadoSla,
   calcularTempoSecom,
   estaForaDaAntecedencia,
@@ -21,7 +27,8 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 // Casca fina sobre as funções puras: só busca os feriados no banco.
 // Toda a regra fica em datas.ts / regras.ts, testada sem banco.
 @Injectable()
-export class PrazosService {
+export class PrazosService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(PrazosService.name);
   private cache: { feriados: Feriados; expiraEm: number } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
@@ -38,6 +45,16 @@ export class PrazosService {
     const feriados: Feriados = new Set(linhas.map((f) => dataDoBanco(f.data)));
     this.cache = { feriados, expiraEm: agora + CACHE_TTL_MS };
     return feriados;
+  }
+
+  // Avisos sobre o calendário (vão no log ao subir e no relatório mensal).
+  async avisosCalendario(agora = new Date()): Promise<string[]> {
+    const anos = anosSemFeriados(await this.feriados(), dataSaoPaulo(agora));
+    return anos.map(avisoAnoSemFeriados);
+  }
+
+  async onApplicationBootstrap() {
+    for (const aviso of await this.avisosCalendario()) this.logger.warn(aviso);
   }
 
   limparCache() {

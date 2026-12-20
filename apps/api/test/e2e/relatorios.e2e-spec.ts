@@ -81,6 +81,7 @@ describe('Relatório mensal (e2e)', () => {
       .get('/relatorios/mensal?mes=2020-01')
       .expect(200);
     expect(res.body.mes).toBe('2020-01');
+    expect(Array.isArray(res.body.avisos)).toBe(true);
     expect(res.body.secretarias).toHaveLength(12);
     expect(res.body.total.total).toBe(0);
   });

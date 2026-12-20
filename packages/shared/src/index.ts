@@ -222,6 +222,7 @@ export interface LinhaRelatorio {
 export interface RelatorioMensal {
   mes: string; // AAAA-MM
   geradoEm: string;
+  avisos: string[]; // ex.: ano sem feriados cadastrados
   secretarias: (LinhaRelatorio & {
     secretaria: { id: string; nome: string };
   })[];
