@@ -158,6 +158,8 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - O `AuthenticationContext` do pacote só é preenchido **depois** dos guards (por um interceptor). Por isso o `JwtCookieProvider` também anexa o usuário à requisição (`anexarUsuario`), e o `RolesGuard` lê dali (`usuarioDaRequisicao`).
 - `AuthService`: `verificarCredenciais` sempre roda `PasswordHasher.verify` (com hash fictício se o e-mail não existe), para o tempo não revelar e-mails cadastrados; `JwtSigner`/`JwtVerifier` do próprio pacote (sem `@nestjs/jwt`). `JWT_SECRET` com menos de 32 bytes impede a API de subir.
 - `app.setup.ts` (`configurarApp`): `StandardSchemaValidationPipe` global (valida `@Body({ schema })` com Zod do shared), `enableCsrfProtection()` e shutdown hooks. Usado pelo `main.ts` **e** pelos e2e.
+- **Limite de login** (`limite-login.ts`): conta só **falhas**. 5 por e-mail ou 20 por IP em 15 minutos dão 429 com `Retry-After`, e a senha nem é conferida (poupa o scrypt). Um login certo zera a contagem do e-mail. O contador fica em memória (com várias instâncias iria para o Redis). Não usamos o `@nestjs/throttler` porque ele conta todas as requisições, e bloquearia quem entra muitas vezes ao dia e os próprios testes e2e. `app.setup.ts` liga o `trust proxy` (loopback, linklocal, uniquelocal) para o IP real chegar atrás do nginx. Trade-off: dá para bloquear o e-mail de outra pessoa por 15 minutos errando a senha de propósito.
+- `COOKIE_SECURE` sobrepõe o padrão (`secure` em produção); o Docker de demonstração usa `false` porque roda em HTTP.
 - Trade-off do JWT sem estado: o logout apaga o cookie, mas um token copiado vale até expirar (8h). Aceitável no MVP; revogação imediata seria sessão no banco.
 - Testes: `test/unit/auth/` (guard de perfil, credenciais, cookie) e `test/e2e/auth.e2e-spec.ts` (login real, 401 vs 403, CSRF, mensagens em português). Os e2e usam o banco local com o seed (`.env` carregado pelo `vitest.config.e2e.ts`).
 
@@ -174,7 +176,9 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - Respostas: `dataEvento` como `YYYY-MM-DD`; `sla` = `{ diasUteis, encerrada, pausada, estourou }` recalculado dos eventos a cada leitura.
 - Testes: `test/unit/pautas/` (varre as 126 combinações ação × status × perfil; escopo por perfil) e `test/e2e/pautas.e2e-spec.ts` (criação, visibilidade 404, fluxo completo até publicar, transições proibidas). O e2e apaga as pautas que cria. A visibilidade passou por **teste de mutação**: removendo o filtro da secretaria, 2 testes quebram.
 
-### `apps/api/src/modules/prazos/` (rota)
+### `apps/api/src/modules/prazos/` (rota e aviso de calendário)
+
+- `anosSemFeriados` (em `regras.ts`) confere o ano atual e o próximo. O `PrazosService.avisosCalendario()` gera o texto, que vai para o log ao subir (`onApplicationBootstrap`) e para o campo `avisos` do relatório mensal, mostrado como alerta no front.
 
 - `GET /prazos/antecedencia?dataEvento=` → `{ diasUteis, minimo, foraAntecedencia }`, com a mesma função da criação. Serve o aviso em tempo real do formulário sem duplicar a regra de dias úteis no front.
 
@@ -201,9 +205,15 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - Bug que o e2e pegou: `qc.clear()` no login e no logout removia a consulta `['eu']`, e os componentes inscritos não viam o `null`, então o "Sair" não voltava ao login. Agora `trocarUsuario` grava o usuário e remove só as outras consultas.
 - Textos dos inputs em 16px (evita o zoom do iPhone), botões com 44px de altura mínima, `inputMode` e `autoComplete` no telefone e no e-mail.
 
+### Docker (`docker-compose.yml`, `apps/*/Dockerfile`, `apps/web/nginx.conf`)
+
+- Perfil `app`: `api` (Node 24, imagem única com dependências de dev porque o Prisma CLI e o `tsx` rodam na subida, via `docker-entrypoint.sh`: `migrate deploy`, `db seed` e, se `SEED_DEMO=true`, `seed:demo`) e `web` (build do Vite servido pelo nginx, que repassa `/api/` para `api:3000`). Só a 8080 é publicada; a API fica sem porta exposta.
+- Sem o perfil, `docker compose up -d` sobe só o banco (fluxo de desenvolvimento intacto). O banco tem healthcheck, e a API só sobe com ele saudável.
+- `JWT_SECRET` vem do `.env` da raiz (modelo em `.env.example`, ignorado pelo git). O compose para com uma mensagem se faltar.
+
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal e seed de demo. 66 testes unitários e 28 e2e verdes. Prettier com hook. **Front completo** (seção 8, `apps/web`), verificado com capturas de tela no celular e no desktop e com o fluxo inteiro clicado pela interface.
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal e seed de demo. 76 testes unitários e 29 e2e verdes. **Docker completo** (`docker compose --profile app up -d --build`, http://localhost:8080) e a suíte Playwright passando também contra ele (`E2E_URL`). Prettier com hook. **Front completo** (seção 8, `apps/web`), verificado com capturas de tela no celular e no desktop e com o fluxo inteiro clicado pela interface.
 
 **Variáveis (`apps/api/.env`, modelo em `.env.example`):** `DATABASE_URL`, `JWT_SECRET` (≥ 32 bytes; `openssl rand -base64 32`). O `main.ts` carrega o `.env` com `process.loadEnvFile`.
 

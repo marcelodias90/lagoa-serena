@@ -37,7 +37,30 @@ Sistema para a Secretaria de Comunicação (Secom) da prefeitura de Lagoa Serena
 - **Docker** com Docker Compose.
 - `openssl`, para gerar o segredo do JWT (ou qualquer gerador de 32+ bytes aleatórios).
 
-## Como rodar do zero
+## Jeito mais rápido: tudo no Docker
+
+Só precisa do Docker. Banco, API e front sobem com um comando:
+
+```bash
+echo "JWT_SECRET=$(openssl rand -base64 32)" > .env   # só na primeira vez
+docker compose --profile app up -d --build
+```
+
+Abra **http://localhost:8080** e entre com um dos [usuários de teste](#usuários-de-teste).
+
+- **O que acontece na subida:** a API aplica as migrations, roda o seed base e o de demonstração (15 pautas em todos os status) e só então começa a atender.
+- **Para começar sem as pautas de exemplo:** `SEED_DEMO=false docker compose --profile app up -d --build`.
+- **Para desligar:** `docker compose --profile app down`. Os dados ficam no volume `pgdata`.
+
+Como fica montado:
+
+- Só o front publica porta (8080).
+- O nginx serve o front e repassa `/api` para a API, que não fica exposta.
+- O navegador fala com um endereço só, então o cookie de sessão e a proteção contra CSRF funcionam sem CORS. Em produção a ideia é a mesma, com HTTPS na frente.
+
+Sem `--profile app`, o `docker compose up -d` continua subindo só o banco, para o desenvolvimento abaixo.
+
+## Como rodar do zero (desenvolvimento)
 
 Todos os comandos partem da raiz do repositório.
 
@@ -106,11 +129,12 @@ O front chama `/api/*` na própria origem, e o Vite repassa para a API em `http:
 
 ## Variáveis de ambiente (`apps/api/.env`)
 
-| Variável       | Para quê                                                               | Exemplo                                                              |
-| -------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `DATABASE_URL` | Conexão com o Postgres                                                 | `postgresql://secom:secom@localhost:5433/lagoa_serena?schema=public` |
-| `JWT_SECRET`   | Assina o token de sessão. **Mínimo de 32 bytes**, senão a API não sobe | saída de `openssl rand -base64 32`                                   |
-| `PORT`         | Opcional; o padrão é 3000                                              | `3000`                                                               |
+| Variável        | Para quê                                                                                                        | Exemplo                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL`  | Conexão com o Postgres                                                                                          | `postgresql://secom:secom@localhost:5433/lagoa_serena?schema=public` |
+| `JWT_SECRET`    | Assina o token de sessão. **Mínimo de 32 bytes**, senão a API não sobe                                          | saída de `openssl rand -base64 32`                                   |
+| `PORT`          | Opcional; o padrão é 3000                                                                                       | `3000`                                                               |
+| `COOKIE_SECURE` | Opcional. Cookie só por HTTPS; o padrão é `true` em produção. O Docker de demonstração usa `false` (HTTP local) | `false`                                                              |
 
 O `.env` não vai para o git; só o `.env.example` está no repositório.
 
@@ -187,6 +211,11 @@ Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num 
 - **Antecedência de 5 dias úteis para eventos:**
   - Pauta que chega com menos tempo não é bloqueada.
   - Ela é marcada como fora do prazo e exige uma justificativa de urgência.
+- **Limite de tentativas de login:**
+  - Contam só as falhas: quem entra certo várias vezes ao dia nunca é bloqueado.
+  - 5 falhas bloqueiam aquele e-mail por 15 minutos, de qualquer IP; 20 falhas bloqueiam aquele IP.
+  - A resposta é 429, com quanto tempo esperar.
+- **Calendário de feriados incompleto:** se o ano atual ou o próximo não têm feriado cadastrado, a API avisa no log ao subir e o relatório mostra um alerta. Sem isso, os feriados daquele ano contariam como dia útil sem ninguém perceber.
 - **Prazo de resposta de 2 dias úteis:**
   - É sempre recalculado a partir do histórico de eventos, nunca guardado.
   - Pausa enquanto a pauta está devolvida e para na decisão final (aceita ou arquivada).
@@ -195,8 +224,8 @@ Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num 
 
 ```bash
 cd apps/api
-pnpm test       # 66 testes unitários
-pnpm test:e2e   # 28 testes e2e (banco local, com o seed base)
+pnpm test       # 76 testes unitários
+pnpm test:e2e   # 29 testes e2e (banco local, com o seed base)
 ```
 
 Os testes cobrem as partes de risco:
@@ -218,6 +247,8 @@ pnpm test:e2e                           # 13 testes, no tamanho de um celular
 ```
 
 Precisam do banco no ar com o seed base. O Playwright sobe a API e o front sozinho, ou reaproveita os que já estiverem rodando.
+
+Para rodar a mesma suíte contra o Docker: `E2E_URL=http://localhost:8080 pnpm test:e2e`.
 
 O que os testes cobrem:
 
@@ -260,6 +291,8 @@ CLAUDE.md                   contexto, premissas e decisões
 - **`@prisma/client did not initialize yet`:** rode `pnpm exec prisma generate` em `apps/api`.
 - **A API não sobe e reclama do `JWT_SECRET`:** o segredo precisa ter pelo menos 32 bytes.
 - **O pnpm bloqueou scripts de build:** rode `pnpm approve-builds` e aprove Prisma e esbuild.
+- **A porta 8080 está ocupada (Docker):** troque `'8080:80'` no `docker-compose.yml`.
+- **"Muitas tentativas de login sem sucesso":** é o limite de tentativas. Espere o tempo indicado, ou reinicie a API, porque o contador fica em memória.
 - **Na demo, a requisição volta 403 "bloqueada por segurança":** é a proteção contra CSRF. Ela recusa POST vindo de outra origem do navegador. Pelo `curl` funciona.
 
 ## Próximos passos
