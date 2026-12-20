@@ -1,3 +1,5 @@
+# Desenvolvimento:      docker compose up -d                       (só o banco, porta 5433)
+# Aplicação completa:   docker compose --profile app up -d --build (http://localhost:8080)
 services:
   db:
     image: postgres:16
@@ -6,8 +8,41 @@ services:
       POSTGRES_PASSWORD: secom
       POSTGRES_DB: lagoa_serena
     ports:
-      - '5433:5432'
+      - '5433:5432' # 5433: o WSL do dev já tem um Postgres na 5432
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U secom -d lagoa_serena']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://secom:secom@db:5432/lagoa_serena?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Crie o .env na raiz com JWT_SECRET (veja .env.example)}
+      SEED_DEMO: ${SEED_DEMO:-true} # pautas de exemplo para a demonstração
+      COOKIE_SECURE: 'false' # demo local em HTTP; em produção, HTTPS e true
+    depends_on:
+      db:
+        condition: service_healthy
+    # Sem "ports": a API só é alcançada pelo nginx do serviço web.
+    restart: unless-stopped
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '8080:80'
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   pgdata:

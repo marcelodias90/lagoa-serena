@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.env
+**/*.tsbuildinfo
+.git
+.claude
+**/.claude
+apps/web/test-results
+apps/web/playwright-report

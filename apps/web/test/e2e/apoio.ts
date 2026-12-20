@@ -38,7 +38,7 @@ export async function entrar(page: Page, email: string) {
 export async function sessao(browser: Browser, email: string) {
   const ctx = await browser.newContext({
     ...devices['Pixel 7'],
-    baseURL: 'http://localhost:5173',
+    baseURL: process.env.E2E_URL ?? 'http://localhost:5173',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });

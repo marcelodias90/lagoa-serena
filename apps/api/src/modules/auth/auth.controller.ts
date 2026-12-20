@@ -22,7 +22,12 @@ import {
 const opcoesCookie = () => ({
   httpOnly: true, // o JavaScript do navegador não lê o token (protege contra XSS)
   sameSite: 'lax' as const, // não vai em POST vindo de outro site
-  secure: process.env.NODE_ENV === 'production',
+  // Em produção o cookie só trafega por HTTPS. COOKIE_SECURE=false libera a
+  // demo local em HTTP (ex.: abrir pelo celular com o IP da máquina).
+  secure:
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE === 'true'
+      : process.env.NODE_ENV === 'production',
   path: '/',
 });
 
