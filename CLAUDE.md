@@ -12,7 +12,7 @@
 - **Todo arquivo fica formatado com Prettier.** Config única na raiz (`.prettierrc`, `.prettierignore`). Um hook do Claude Code (`.claude/settings.json` → `.claude/hooks/prettier.sh`) formata cada arquivo editado; `pnpm format` / `pnpm format:check` na raiz cobrem o repo inteiro.
 - Testes **só onde há risco**: dias úteis, SLA com pausa, visibilidade por secretaria, transições de status. O resto, testes mínimos.
 - Não superengenhar: são cerca de 60 pautas por mês. O desafio é clareza de processo e regra de negócio correta, não escala.
-- Registre toda premissa e decisão relevante no `DECISOES.md` (ainda a criar).
+- Registre toda premissa e decisão relevante no `DECISOES.md`.
 
 ## 2. O cliente e o problema
 
@@ -107,7 +107,7 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
   /shared               @lagoa/shared: enums, tipos, schemas Zod (build com tsup, saída CJS + ESM)
 docker-compose.yml
 CLAUDE.md               este arquivo
-DECISOES.md             a criar
+DECISOES.md             premissas, escopo, decisões e trade-offs
 README.md               a criar
 ```
 
@@ -236,7 +236,7 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
    - Testes: visibilidade (secretaria A não acessa pauta da B → 404), transições proibidas, SLA via API.
 4. ~~**Front**~~ (feito; seção 8). Plano original: login; nova pauta (validação Zod em tempo real, uso confortável no celular); minhas pautas/acompanhamento com status e motivo de recusa; fila do editor com indicação de prazo próximo de estourar; detalhe com histórico; tela do jornalista com tudo reunido; campo de link ao publicar.
 5. ~~**Relatório mensal**~~ (feito; seção 8).
-6. **Fechamento:** `DECISOES.md` (premissas acima, escopo, roadmap, trade-offs), `README.md` (como rodar do zero: `docker compose up -d`, `pnpm install`, `pnpm build` no shared, `prisma migrate dev`, seed, start) (incluir `pnpm seed:demo`), roteiro de demo, diagrama simples da arquitetura.
+6. **Fechamento:** ~~`DECISOES.md`~~ e ~~`README.md`~~ (feitos). Faltam o roteiro de demo e um diagrama simples da arquitetura.
 
 ## 11. Cuidados importantes
 

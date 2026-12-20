@@ -8,7 +8,7 @@ Sistema para a Secretaria de Comunicação (Secom) da prefeitura de Lagoa Serena
 - **Medição dos dois prazos acordados:** 5 dias úteis de antecedência para eventos e 2 dias úteis para a resposta da Secom, com pausa enquanto a pauta está com a secretaria.
 - **Relatório mensal** para o prefeito.
 
-> Desafio técnico. As premissas de negócio e as decisões estão em `CLAUDE.md`; o `DECISOES.md` virá no fechamento.
+> Desafio técnico. As premissas de negócio, o escopo e as decisões técnicas (com os trade-offs) estão no [`DECISOES.md`](DECISOES.md).
 
 ## Situação atual
 
@@ -281,7 +281,8 @@ apps/
 packages/
   shared/                   @lagoa/shared: enums, tipos e schemas Zod
 docker-compose.yml          PostgreSQL 16 na porta 5433
-CLAUDE.md                   contexto, premissas e decisões
+DECISOES.md                 premissas, escopo, decisões e trade-offs
+CLAUDE.md                   contexto para o assistente de código
 ```
 
 ## Problemas comuns
@@ -297,7 +298,7 @@ CLAUDE.md                   contexto, premissas e decisões
 
 ## Próximos passos
 
-1. `DECISOES.md`, roteiro de demo e diagrama da arquitetura.
+1. Roteiro de demo e diagrama da arquitetura.
 
 Fora do MVP, ficam para depois:
 
