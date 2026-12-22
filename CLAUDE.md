@@ -190,6 +190,13 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 - SLA recalculado dos eventos com a mesma `calcularTempoSecom`: o relatório nunca diverge do detalhe da pauta.
 - Testes: `test/unit/relatorios/` e `test/e2e/relatorios.e2e-spec.ts` (403/401, mês inválido, mês vazio, contagem antes/depois, robusto a dados de demo no banco).
 
+### `apps/api/src/modules/avisos/` (sino de avisos)
+
+- Sem tabela de avisos: os avisos **são os eventos** do histórico. `avisos.ts` (funções puras): `AVISOS_POR_PERFIL` (perfil → tipo de evento → texto), `montarAvisos` (tira a própria ação; para o jornalista vale só a atribuição mais recente de cada pauta; conta não lidos) e `tiposDeAviso`. A mesma regra vai servir ao e-mail e ao WhatsApp.
+- `GET /avisos` (logado): eventos dos últimos 30 dias, filtrados pelo `PautaScopeService` (Saúde nunca vê aviso de Obras; mutação testada), `{ naoLidos, itens }`. `POST /avisos/vistos` `{ ate }` (204): grava `Usuario.avisosVistosEm` (migration `avisos_vistos`); só avança e nunca passa de agora. O front manda a data do aviso mais recente mostrado, não "agora".
+- `seed:demo` zera `avisosVistosEm` de todos, para a demo começar com o sino cheio.
+- Testes: `test/unit/avisos/` e `test/e2e/avisos.e2e-spec.ts` (o e2e devolve o `avisosVistosEm` original no fim).
+
 ### `apps/web/` (front)
 
 - **Proxy:** o front chama `/api/*` na própria origem e o Vite repassa para `localhost:3000` (`API_URL` muda o destino). Com isso o cookie é same-origin e a proteção contra CSRF passa sem CORS. Em produção: proxy reverso no mesmo domínio.
@@ -201,8 +208,10 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
   - `DetalhePauta`: destaques por status, `AcoesPauta`, briefing e histórico.
   - `Relatorio`: indicadores no topo, tabela no desktop e cartões no celular, com medidores que trazem o número escrito, mais um botão de imprimir.
 - `AcoesPauta`: mostra só o que vem em `acoes` da API, com o formulário de cada ação validado pelo schema do shared. Quando só existe uma ação com formulário (a secretaria respondendo), ele já abre.
-- **Testes e2e do front** (`apps/web/test/e2e/`, `pnpm test:e2e`): Playwright em tamanho de celular (Pixel 7), em série, contra a API e o banco reais. O `webServer` sobe a API e o Vite ou reaproveita os que já estão no ar. `apoio.ts` reúne login, criação de pauta pela tela e a checagem de rolagem lateral. Pautas de teste têm título `E2E · `, e o `globalSetup` chama `pnpm --dir ../api e2e:limpar` (`prisma/limpar-e2e.ts`) antes e depois. São 13 testes: fluxo completo com quatro sessões, visibilidade, formulário, sessão e layout no celular.
+- **Testes e2e do front** (`apps/web/test/e2e/`, `pnpm test:e2e`): Playwright em tamanho de celular (Pixel 7), em série, contra a API e o banco reais. O `webServer` sobe a API e o Vite ou reaproveita os que já estão no ar. `apoio.ts` reúne login, criação de pauta pela tela e a checagem de rolagem lateral. Pautas de teste têm título `E2E · `, e o `globalSetup` chama `pnpm --dir ../api e2e:limpar` (`prisma/limpar-e2e.ts`) antes e depois. São 14 testes: fluxo completo com quatro sessões, visibilidade, formulário, sessão, layout no celular e sino de avisos com o botão do WhatsApp.
 - Bug que o e2e pegou: `qc.clear()` no login e no logout removia a consulta `['eu']`, e os componentes inscritos não viam o `null`, então o "Sair" não voltava ao login. Agora `trocarUsuario` grava o usuário e remove só as outras consultas.
+- `components/Avisos.tsx` (`SinoAvisos` no `Layout`): contador (também no título da aba), painel que ocupa a largura no celular e abre sob o sino no desktop; `useAvisos` consulta a cada 60s e ao voltar à aba. Abrir o painel marca como visto, mas os itens continuam destacados enquanto ele está aberto.
+- `lib/whatsapp.ts` + botão "Avisar pelo WhatsApp" no `DetalhePauta` (só EDITOR): link `wa.me/?text=` com a mensagem pronta por status e o endereço da pauta; o WhatsApp pede o contato ou grupo.
 - Textos dos inputs em 16px (evita o zoom do iPhone), botões com 44px de altura mínima, `inputMode` e `autoComplete` no telefone e no e-mail.
 
 ### Docker (`docker-compose.yml`, `apps/*/Dockerfile`, `apps/web/nginx.conf`)
@@ -213,7 +222,7 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
 
 ## 9. Estado atual
 
-**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal e seed de demo. 76 testes unitários e 29 e2e verdes. **Docker completo** (`docker compose --profile app up -d --build`, http://localhost:8080) e a suíte Playwright passando também contra ele (`E2E_URL`). Prettier com hook. **Front completo** (seção 8, `apps/web`), verificado com capturas de tela no celular e no desktop e com o fluxo inteiro clicado pela interface.
+**Feito:** monorepo, docker compose (Postgres na porta 5433), schema + migration, seed (senhas com scrypt), pacote `shared` com validações, `PrismaModule`, `prazos`, `auth` (login por cookie, `@Roles`), filtro de exceções em português, **backend completo**: API de pautas (visibilidade, transições, SLA, registro pelo editor em nome da secretaria), relatório mensal, seed de demo e sino de avisos. 85 testes unitários e 35 e2e verdes. **Docker completo** (`docker compose --profile app up -d --build`, http://localhost:8080) e a suíte Playwright passando também contra ele (`E2E_URL`). Prettier com hook. **Front completo** (seção 8, `apps/web`), verificado com capturas de tela no celular e no desktop e com o fluxo inteiro clicado pela interface.
 
 **Variáveis (`apps/api/.env`, modelo em `.env.example`):** `DATABASE_URL`, `JWT_SECRET` (≥ 32 bytes; `openssl rand -base64 32`). O `main.ts` carrega o `.env` com `process.loadEnvFile`.
 

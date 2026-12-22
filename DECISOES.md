@@ -254,6 +254,37 @@ Todo erro sai no formato `{ statusCode, message }`, **em português**.
 - **Mensagens padrão:** as que viriam em inglês ("Unauthorized", "Cannot GET") são traduzidas.
 - **Erro inesperado:** a API registra o detalhe no log e responde só "erro inesperado". A stack nunca chega ao usuário.
 
+### 3.8 Avisos saem do histórico de eventos
+
+**Decisão:** o sino de avisos não tem tabela própria. Os avisos são os eventos do histórico, filtrados por uma regra única (`avisos.ts`) que diz **quem precisa saber de qual evento**:
+
+| Perfil     | É avisado quando                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| Secretaria | A Secom registra uma pauta em seu nome, inicia a análise, devolve, aceita, arquiva ou publica  |
+| Jornalista | Recebe uma pauta (aceite ou troca de jornalista) ou o editor marca a pauta dele como publicada |
+| Editor     | Chega pauta nova, a secretaria responde, ou uma matéria é publicada                            |
+
+- **Ninguém é avisado da própria ação.**
+- **A consulta passa pelo mesmo filtro de visibilidade:** a Saúde nunca recebe aviso de pauta de Obras. O teste de mutação foi repetido aqui: sem o filtro, dois testes quebram.
+- **Detalhe que pede cuidado (e tem teste):** a visibilidade diz que a pauta é do jornalista **agora**. Se ela foi aceita para a Ana e depois passada ao Bruno, o "aceita" antigo não foi para o Bruno. Por isso, para o jornalista, vale só a atribuição mais recente de cada pauta.
+- **"Visto até":** uma coluna no usuário (`avisosVistosEm`), não uma marca por aviso. O front manda a data do aviso mais recente que mostrou, e não "agora", para um aviso que chegue com o painel aberto não sumir sem ser visto. A data só avança e nunca passa do horário do servidor.
+- **Atualização:** o front pergunta a cada 60 segundos e quando a pessoa volta à aba. Com cerca de 20 usuários, é suficiente; WebSocket ou SSE seria complexidade sem ganho.
+
+**Por quê:**
+
+- **Reaproveita o roadmap.** A regra de "quem precisa saber" e os textos são exatamente o que o e-mail e o WhatsApp vão usar. A integração vira "ler os mesmos avisos e entregar por outro canal".
+- **Sem dado duplicado:** não há aviso que fique dessincronizado do histórico.
+
+**Trade-off:** o aviso só aparece com o sistema aberto. Ninguém recebe nada fora dele: isso continua no roadmap.
+
+### 3.9 WhatsApp improvisado: botão com a mensagem pronta
+
+**Decisão:** na página da pauta, o editor tem um botão **"Avisar pelo WhatsApp"**. Ele abre o WhatsApp (link `wa.me`) com uma mensagem pronta: o status atual, a pergunta, o motivo ou o link da matéria, conforme o caso, e o endereço da pauta no sistema. Sem número definido, o próprio WhatsApp pede para escolher o contato ou **o grupo de hoje**.
+
+**Por quê:** a integração oficial exige verificação da empresa na Meta, número dedicado e modelos de mensagem aprovados, um prazo que não depende do código. O botão não tem custo nem burocracia, e usa os grupos que já existem como ponte: o que circula neles passa a apontar para o sistema.
+
+**Trade-off:** depende de alguém clicar. Só o editor vê o botão, porque é ferramenta de quem responde pela Secom.
+
 ---
 
 ## 5. Front
@@ -281,11 +312,11 @@ Todo erro sai no formato `{ statusCode, message }`, **em português**.
 
 **Critério:** testar a fundo onde há risco de erro silencioso e cobrir o resto de forma leve.
 
-| Onde                          | O quê                                                                                                                                                                                                                                                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unitários da API (76)         | Dias úteis, feriados (incluindo 14/09), fuso de São Paulo (23h30 de sexta), antecedência de 4 contra 5 dias, prazo com pausa, envio no sábado, eventos fora de ordem; as **126 combinações** de ação, status e perfil (só as 10 previstas passam); escopo por perfil; relatório; limite de login; aviso de feriados |
-| e2e da API (29)               | HTTP e banco reais: login, 401 contra 403, CSRF, mensagens em português, visibilidade (404), fluxo completo até publicar, transições proibidas, relatório, bloqueio de login                                                                                                                                        |
-| e2e do front (13, Playwright) | Navegador real, em tamanho de celular: o fluxo completo com quatro pessoas, visibilidade na tela, formulário, sessão e layout. Roda também contra o Docker                                                                                                                                                          |
+| Onde                          | O quê                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unitários da API (85)         | Dias úteis, feriados (incluindo 14/09), fuso de São Paulo (23h30 de sexta), antecedência de 4 contra 5 dias, prazo com pausa, envio no sábado, eventos fora de ordem; as **126 combinações** de ação, status e perfil (só as 10 previstas passam); escopo por perfil; relatório; limite de login; aviso de feriados; quem recebe cada aviso |
+| e2e da API (35)               | HTTP e banco reais: login, 401 contra 403, CSRF, mensagens em português, visibilidade (404), fluxo completo até publicar, transições proibidas, relatório, bloqueio de login, avisos (incluindo Obras sem aviso da Saúde)                                                                                                                   |
+| e2e do front (14, Playwright) | Navegador real, em tamanho de celular: o fluxo completo com quatro pessoas, visibilidade na tela, formulário, sessão, layout e o sino de avisos. Roda também contra o Docker                                                                                                                                                                |
 
 - **Os testes usam o banco real, não simulações.** As regras críticas (escopo e transação) moram nas consultas ao banco, e uma simulação testaria só a própria simulação.
 - **Cada teste apaga as pautas que cria** e funciona com ou sem os dados de demonstração.
@@ -313,7 +344,7 @@ Todo erro sai no formato `{ statusCode, message }`, **em português**.
 - **Limite de login em memória:** zera quando a API reinicia e não é compartilhado entre instâncias (ver 4.4).
 - **Rascunho do formulário:** se a sessão expira enquanto o assessor digita, o texto se perde. Guardar um rascunho no navegador resolveria e é a próxima melhoria do front.
 - **Prazo das pautas registradas pelo editor:** conta a partir do registro, não do recebimento (ver 2.6).
-- **Sem notificações:** a secretaria e o jornalista precisam abrir o sistema para ver novidades. A tela destaca o que aguarda resposta, mas ninguém é avisado fora dela.
+- **Avisos só dentro do sistema:** o sino mostra as novidades, mas ninguém é avisado fora dele. O botão do WhatsApp depende de o editor clicar.
 - **Feriados municipais além do 14/09** precisam ser cadastrados direto no banco. Não há tela para isso.
 - **Sem CI:** os testes rodam localmente. Um pipeline no GitHub Actions é o próximo passo natural.
 
@@ -321,7 +352,7 @@ Todo erro sai no formato `{ statusCode, message }`, **em português**.
 
 Em ordem aproximada de valor:
 
-1. **Notificações** (e-mail e, depois, WhatsApp): pauta devolvida, aceita e publicada. É o que mais reduz o "fico ligando para saber". O histórico de eventos já é o gatilho natural: cada evento vira uma mensagem.
+1. **Notificações fora do sistema** (e-mail e, depois, WhatsApp oficial). A regra de quem recebe o quê e os textos já existem (os avisos do sino, seção 3.8). Falta entregar por outro canal: uma tabela de mensagens a enviar, gravada na mesma transação do evento, e um processo que envia e tenta de novo. Estimativa: cerca de 3 dias para o e-mail e mais 2 a 3 dias para o WhatsApp oficial, fora o prazo de aprovação da Meta.
 2. **Entrada por WhatsApp e e-mail:** a mensagem recebida vira um rascunho de pauta para o editor completar. Reaproveita o registro em nome da secretaria e a mesma validação.
 3. **Tela de cadastro de feriados**, e o campo "recebida em" para pautas registradas pelo editor.
 4. **Rascunho automático do formulário** e **CI** no GitHub Actions.

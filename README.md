@@ -192,6 +192,8 @@ Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num 
 | `GET /secretarias`                               | EDITOR                       | Lista de secretarias para registrar pauta em nome delas                           |
 | `GET /prazos/antecedencia?dataEvento=AAAA-MM-DD` | logado                       | Dias úteis até o evento (aviso do formulário)                                     |
 | `GET /relatorios/mensal?mes=AAAA-MM`             | EDITOR                       | Pautas por secretaria e cumprimento dos dois prazos                               |
+| `GET /avisos`                                    | logado                       | Avisos do sino (últimos 30 dias) e quantos não foram vistos                       |
+| `POST /avisos/vistos`                            | logado                       | Marca como visto até a data enviada (`ate`)                                       |
 
 ## Regras que o backend garante
 
@@ -224,8 +226,8 @@ Toda rota exige login, exceto `/auth/login` e `/auth/logout`. A sessão vai num 
 
 ```bash
 cd apps/api
-pnpm test       # 76 testes unitários
-pnpm test:e2e   # 29 testes e2e (banco local, com o seed base)
+pnpm test       # 85 testes unitários
+pnpm test:e2e   # 35 testes e2e (banco local, com o seed base)
 ```
 
 Os testes cobrem as partes de risco:
@@ -243,7 +245,7 @@ Os e2e apagam as pautas que criam e funcionam com ou sem as pautas de demo no ba
 ```bash
 cd apps/web
 pnpm exec playwright install chromium   # só na primeira vez
-pnpm test:e2e                           # 13 testes, no tamanho de um celular
+pnpm test:e2e                           # 14 testes, no tamanho de um celular
 ```
 
 Precisam do banco no ar com o seed base. O Playwright sobe a API e o front sozinho, ou reaproveita os que já estiverem rodando.
@@ -302,8 +304,8 @@ CLAUDE.md                   contexto para o assistente de código
 
 Fora do MVP, ficam para depois:
 
-- integração com WhatsApp e e-mail;
-- notificações;
+- integração oficial com WhatsApp e e-mail (hoje há o sino de avisos e o botão "Avisar pelo WhatsApp");
+- notificações fora do sistema;
 - detecção de pauta duplicada;
 - anexos;
 - exportação em PDF;
