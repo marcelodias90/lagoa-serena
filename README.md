@@ -8,7 +8,7 @@ Sistema para a Secretaria de Comunicação (Secom) da prefeitura de Lagoa Serena
 - **Medição dos dois prazos acordados:** 5 dias úteis de antecedência para eventos e 2 dias úteis para a resposta da Secom, com pausa enquanto a pauta está com a secretaria.
 - **Relatório mensal** para o prefeito.
 
-> Desafio técnico. As premissas de negócio, o escopo e as decisões técnicas (com os trade-offs) estão no [`DECISOES.md`](DECISOES.md).
+> Desafio técnico. As premissas de negócio, o escopo e as decisões técnicas (com os trade-offs) estão no [`DECISOES.md`](DECISOES.md). O desenho da arquitetura está em [`docs/arquitetura.md`](docs/arquitetura.md) e o roteiro da apresentação em [`docs/roteiro-demo.md`](docs/roteiro-demo.md).
 
 ## Situação atual
 
@@ -284,6 +284,9 @@ packages/
   shared/                   @lagoa/shared: enums, tipos e schemas Zod
 docker-compose.yml          PostgreSQL 16 na porta 5433
 DECISOES.md                 premissas, escopo, decisões e trade-offs
+docs/
+  arquitetura.md            diagramas (Mermaid): visão geral, módulos, status, dados
+  roteiro-demo.md           roteiro da demonstração, cena a cena
 CLAUDE.md                   contexto para o assistente de código
 ```
 
@@ -300,9 +303,7 @@ CLAUDE.md                   contexto para o assistente de código
 
 ## Próximos passos
 
-1. Roteiro de demo e diagrama da arquitetura.
-
-Fora do MVP, ficam para depois:
+O MVP está fechado. Fora dele, ficam para depois:
 
 - integração oficial com WhatsApp e e-mail (hoje há o sino de avisos e o botão "Avisar pelo WhatsApp");
 - notificações fora do sistema;

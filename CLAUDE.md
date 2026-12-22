@@ -108,7 +108,8 @@ Aplicação web focada no fluxo (monolito modular). Cortamos integração com Wh
 docker-compose.yml
 CLAUDE.md               este arquivo
 DECISOES.md             premissas, escopo, decisões e trade-offs
-README.md               a criar
+README.md               como rodar, rotas, testes
+docs/                   arquitetura.md (diagramas Mermaid) e roteiro-demo.md
 ```
 
 Depois de alterar `packages/shared`, rodar `pnpm build` nele (ou `pnpm dev` em watch) para a API e o front enxergarem a mudança.
@@ -245,7 +246,7 @@ Constantes e tipos (`PERFIS`, `TIPOS_PAUTA`, `STATUS_PAUTA`), `temPlaceholder` (
    - Testes: visibilidade (secretaria A não acessa pauta da B → 404), transições proibidas, SLA via API.
 4. ~~**Front**~~ (feito; seção 8). Plano original: login; nova pauta (validação Zod em tempo real, uso confortável no celular); minhas pautas/acompanhamento com status e motivo de recusa; fila do editor com indicação de prazo próximo de estourar; detalhe com histórico; tela do jornalista com tudo reunido; campo de link ao publicar.
 5. ~~**Relatório mensal**~~ (feito; seção 8).
-6. **Fechamento:** ~~`DECISOES.md`~~ e ~~`README.md`~~ (feitos). Faltam o roteiro de demo e um diagrama simples da arquitetura.
+6. ~~**Fechamento:** `DECISOES.md`, `README.md`, roteiro de demo e diagrama da arquitetura~~ (feitos; os dois últimos em `docs/`). Antes de apresentar: rodar o `seed:demo` e ensaiar com o `docs/roteiro-demo.md`.
 
 ## 11. Cuidados importantes
 
