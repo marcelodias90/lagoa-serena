@@ -194,6 +194,37 @@ Pauta de evento com menos de 5 dias úteis **é aceita**. Ela fica marcada como 
 - **PostgreSQL 16:** relacional, com transações, e roda no Docker.
 - **Feriados guardados como data pura**, convertidos com uma função própria (`dataDoBanco`). Converter pelo fuso de São Paulo faria todo feriado cair no dia anterior. Os testes cobrem esse caso.
 
+### 3.8 Avisos saem do histórico de eventos
+
+**Decisão:** o sino de avisos não tem tabela própria. Os avisos são os eventos do histórico, filtrados por uma regra única (`avisos.ts`) que diz **quem precisa saber de qual evento**:
+
+| Perfil     | É avisado quando                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| Secretaria | A Secom registra uma pauta em seu nome, inicia a análise, devolve, aceita, arquiva ou publica  |
+| Jornalista | Recebe uma pauta (aceite ou troca de jornalista) ou o editor marca a pauta dele como publicada |
+| Editor     | Chega pauta nova, a secretaria responde, ou uma matéria é publicada                            |
+
+- **Ninguém é avisado da própria ação.**
+- **A consulta passa pelo mesmo filtro de visibilidade:** a Saúde nunca recebe aviso de pauta de Obras. O teste de mutação foi repetido aqui: sem o filtro, dois testes quebram.
+- **Detalhe que pede cuidado (e tem teste):** a visibilidade diz que a pauta é do jornalista **agora**. Se ela foi aceita para a Ana e depois passada ao Bruno, o "aceita" antigo não foi para o Bruno. Por isso, para o jornalista, vale só a atribuição mais recente de cada pauta.
+- **"Visto até":** uma coluna no usuário (`avisosVistosEm`), não uma marca por aviso. O front manda a data do aviso mais recente que mostrou, e não "agora", para um aviso que chegue com o painel aberto não sumir sem ser visto. A data só avança e nunca passa do horário do servidor.
+- **Atualização:** o front pergunta a cada 60 segundos e quando a pessoa volta à aba. Com cerca de 20 usuários, é suficiente; WebSocket ou SSE seria complexidade sem ganho.
+
+**Por quê:**
+
+- **Reaproveita o roadmap.** A regra de "quem precisa saber" e os textos são exatamente o que o e-mail e o WhatsApp vão usar. A integração vira "ler os mesmos avisos e entregar por outro canal".
+- **Sem dado duplicado:** não há aviso que fique dessincronizado do histórico.
+
+**Trade-off:** o aviso só aparece com o sistema aberto. Ninguém recebe nada fora dele: isso continua no roadmap.
+
+### 3.9 WhatsApp improvisado: botão com a mensagem pronta
+
+**Decisão:** na página da pauta, o editor tem um botão **"Avisar pelo WhatsApp"**. Ele abre o WhatsApp (link `wa.me`) com uma mensagem pronta: o status atual, a pergunta, o motivo ou o link da matéria, conforme o caso, e o endereço da pauta no sistema. Sem número definido, o próprio WhatsApp pede para escolher o contato ou **o grupo de hoje**.
+
+**Por quê:** a integração oficial exige verificação da empresa na Meta, número dedicado e modelos de mensagem aprovados, um prazo que não depende do código. O botão não tem custo nem burocracia, e usa os grupos que já existem como ponte: o que circula neles passa a apontar para o sistema.
+
+**Trade-off:** depende de alguém clicar. Só o editor vê o botão, porque é ferramenta de quem responde pela Secom.
+
 ---
 
 ## 4. Segurança
@@ -253,37 +284,6 @@ Todo erro sai no formato `{ statusCode, message }`, **em português**.
 
 - **Mensagens padrão:** as que viriam em inglês ("Unauthorized", "Cannot GET") são traduzidas.
 - **Erro inesperado:** a API registra o detalhe no log e responde só "erro inesperado". A stack nunca chega ao usuário.
-
-### 3.8 Avisos saem do histórico de eventos
-
-**Decisão:** o sino de avisos não tem tabela própria. Os avisos são os eventos do histórico, filtrados por uma regra única (`avisos.ts`) que diz **quem precisa saber de qual evento**:
-
-| Perfil     | É avisado quando                                                                               |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| Secretaria | A Secom registra uma pauta em seu nome, inicia a análise, devolve, aceita, arquiva ou publica  |
-| Jornalista | Recebe uma pauta (aceite ou troca de jornalista) ou o editor marca a pauta dele como publicada |
-| Editor     | Chega pauta nova, a secretaria responde, ou uma matéria é publicada                            |
-
-- **Ninguém é avisado da própria ação.**
-- **A consulta passa pelo mesmo filtro de visibilidade:** a Saúde nunca recebe aviso de pauta de Obras. O teste de mutação foi repetido aqui: sem o filtro, dois testes quebram.
-- **Detalhe que pede cuidado (e tem teste):** a visibilidade diz que a pauta é do jornalista **agora**. Se ela foi aceita para a Ana e depois passada ao Bruno, o "aceita" antigo não foi para o Bruno. Por isso, para o jornalista, vale só a atribuição mais recente de cada pauta.
-- **"Visto até":** uma coluna no usuário (`avisosVistosEm`), não uma marca por aviso. O front manda a data do aviso mais recente que mostrou, e não "agora", para um aviso que chegue com o painel aberto não sumir sem ser visto. A data só avança e nunca passa do horário do servidor.
-- **Atualização:** o front pergunta a cada 60 segundos e quando a pessoa volta à aba. Com cerca de 20 usuários, é suficiente; WebSocket ou SSE seria complexidade sem ganho.
-
-**Por quê:**
-
-- **Reaproveita o roadmap.** A regra de "quem precisa saber" e os textos são exatamente o que o e-mail e o WhatsApp vão usar. A integração vira "ler os mesmos avisos e entregar por outro canal".
-- **Sem dado duplicado:** não há aviso que fique dessincronizado do histórico.
-
-**Trade-off:** o aviso só aparece com o sistema aberto. Ninguém recebe nada fora dele: isso continua no roadmap.
-
-### 3.9 WhatsApp improvisado: botão com a mensagem pronta
-
-**Decisão:** na página da pauta, o editor tem um botão **"Avisar pelo WhatsApp"**. Ele abre o WhatsApp (link `wa.me`) com uma mensagem pronta: o status atual, a pergunta, o motivo ou o link da matéria, conforme o caso, e o endereço da pauta no sistema. Sem número definido, o próprio WhatsApp pede para escolher o contato ou **o grupo de hoje**.
-
-**Por quê:** a integração oficial exige verificação da empresa na Meta, número dedicado e modelos de mensagem aprovados, um prazo que não depende do código. O botão não tem custo nem burocracia, e usa os grupos que já existem como ponte: o que circula neles passa a apontar para o sistema.
-
-**Trade-off:** depende de alguém clicar. Só o editor vê o botão, porque é ferramenta de quem responde pela Secom.
 
 ---
 
