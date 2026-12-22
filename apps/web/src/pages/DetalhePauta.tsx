@@ -11,6 +11,7 @@ import type {
 import { AcoesPauta } from '../components/AcoesPauta';
 import { SeloForaAntecedencia, SeloStatus } from '../components/selos';
 import { situacaoPrazo } from '../lib/prazo';
+import { linkWhatsApp, mensagemWhatsApp } from '../lib/whatsapp';
 import { Aviso, Carregando, Secao } from '../components/ui';
 import {
   formatarData,
@@ -67,9 +68,38 @@ export function DetalhePauta() {
 
       <Destaques pauta={pauta} perfil={usuario.perfil} />
       <AcoesPauta pauta={pauta} />
+      {usuario.perfil === 'EDITOR' && <AvisarWhatsApp pauta={pauta} />}
       <Briefing pauta={pauta} />
       <Historico eventos={pauta.historico} />
     </div>
+  );
+}
+
+// Para o editor avisar a secretaria (ou o grupo de hoje) sem copiar e colar.
+// A mensagem leva o status atual e o link da pauta no sistema.
+function AvisarWhatsApp({ pauta }: { pauta: PautaDetalhe }) {
+  const url = `${window.location.origin}/pautas/${pauta.id}`;
+  return (
+    <a
+      href={linkWhatsApp(mensagemWhatsApp(pauta, url))}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-800 shadow-xs hover:bg-slate-50 sm:w-auto"
+    >
+      <IconeWhatsApp />
+      Avisar pelo WhatsApp
+    </a>
+  );
+}
+
+function IconeWhatsApp() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5 text-green-600" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.6-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.5 1 2.7.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3Z"
+      />
+    </svg>
   );
 }
 
