@@ -8,7 +8,7 @@ Sistema para a Secretaria de Comunicação (Secom) da prefeitura de Lagoa Serena
 - **Medição dos dois prazos acordados:** 5 dias úteis de antecedência para eventos e 2 dias úteis para a resposta da Secom, com pausa enquanto a pauta está com a secretaria.
 - **Relatório mensal** para o prefeito.
 
-> Desafio técnico. As premissas de negócio, o escopo e as decisões técnicas (com os trade-offs) estão no [`DECISOES.md`](DECISOES.md). O desenho da arquitetura está em [`docs/arquitetura.md`](docs/arquitetura.md) e o roteiro da apresentação em [`docs/roteiro-demo.md`](docs/roteiro-demo.md).
+> Desafio técnico. As premissas de negócio, o escopo e as decisões técnicas (com os trade-offs) estão no [`DECISOES.md`](DECISOES.md). O desenho da arquitetura está em [`docs/arquitetura.md`](docs/arquitetura.md) o roteiro da apresentação em [`docs/roteiro-demo.md`](docs/roteiro-demo.md) e o caminho de uma requisição, arquivo por arquivo, em [`docs/fluxo-requisicao.md`](docs/fluxo-requisicao.md).
 
 ## Situação atual
 
@@ -287,6 +287,7 @@ DECISOES.md                 premissas, escopo, decisões e trade-offs
 docs/
   arquitetura.md            diagramas (Mermaid): visão geral, módulos, status, dados
   roteiro-demo.md           roteiro da demonstração, cena a cena
+  fluxo-requisicao.md       uma requisição do clique à tela, arquivo por arquivo
 CLAUDE.md                   contexto para o assistente de código
 ```
 

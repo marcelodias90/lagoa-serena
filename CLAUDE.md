@@ -109,7 +109,7 @@ docker-compose.yml
 CLAUDE.md               este arquivo
 DECISOES.md             premissas, escopo, decisões e trade-offs
 README.md               como rodar, rotas, testes
-docs/                   arquitetura.md (diagramas Mermaid) e roteiro-demo.md
+docs/                   arquitetura.md (diagramas Mermaid), roteiro-demo.md e fluxo-requisicao.md
 ```
 
 Depois de alterar `packages/shared`, rodar `pnpm build` nele (ou `pnpm dev` em watch) para a API e o front enxergarem a mudança.

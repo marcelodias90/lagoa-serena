@@ -70,7 +70,7 @@ flowchart TB
 
 ## 3. Caminho de uma ação (ex.: editor devolve a pauta)
 
-Cada camada recusa com um código diferente (as notas mostram onde), e a gravação é uma transação só.
+Cada camada recusa com um código diferente (as notas mostram onde), e a gravação é uma transação só. O mesmo caminho, arquivo por arquivo e com as respostas reais, está em [`fluxo-requisicao.md`](fluxo-requisicao.md).
 
 ```mermaid
 sequenceDiagram
