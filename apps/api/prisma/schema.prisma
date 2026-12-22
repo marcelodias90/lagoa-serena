@@ -53,6 +53,8 @@ model Usuario {
   perfil       Perfil
   secretariaId String?
   secretaria   Secretaria? @relation(fields: [secretariaId], references: [id])
+  // Até quando a pessoa já viu os avisos (o contador do sino parte daqui).
+  avisosVistosEm DateTime?
 
   pautasCriadas  Pauta[]       @relation("CriadoPor")
   pautasAtribuidas Pauta[]     @relation("Jornalista")

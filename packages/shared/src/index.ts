@@ -246,3 +246,29 @@ export interface Antecedencia {
   minimo: number;
   foraAntecedencia: boolean;
 }
+
+// ---------- Avisos ----------
+
+// Avisos saem do histórico de eventos (não há tabela de avisos). O texto já
+// vem pronto da API, porque a mesma regra vai alimentar e-mail e WhatsApp.
+export interface Aviso {
+  id: string; // id do evento que gerou o aviso
+  tipo: string; // tipo do evento (DEVOLVIDA, ACEITA...)
+  texto: string;
+  observacao: string | null; // pergunta, resposta ou motivo, quando houver
+  criadoEm: string;
+  lido: boolean;
+  pauta: { id: string; titulo: string; secretaria: string };
+}
+
+export interface Avisos {
+  naoLidos: number;
+  itens: Aviso[];
+}
+
+// "Li até aqui": o front manda a data do aviso mais recente que mostrou.
+// Assim um aviso que chegou entre abrir e fechar o painel não some sem ser visto.
+export const marcarAvisosVistosSchema = z.object({
+  ate: z.iso.datetime({ error: 'Data inválida' }),
+});
+export type MarcarAvisosVistosInput = z.infer<typeof marcarAvisosVistosSchema>;

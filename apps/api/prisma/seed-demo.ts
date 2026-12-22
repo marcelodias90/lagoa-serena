@@ -463,6 +463,8 @@ async function main() {
   const removidas = await prisma.pauta.deleteMany({
     where: { id: { startsWith: 'demo-' } },
   });
+  // A demo começa com o sino cheio: ninguém "viu" os avisos ainda.
+  await prisma.usuario.updateMany({ data: { avisosVistosEm: null } });
 
   for (const p of PAUTAS) {
     const secretaria = secretarias.find((s) => s.nome === p.secretaria);
