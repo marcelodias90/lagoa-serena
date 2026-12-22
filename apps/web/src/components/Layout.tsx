@@ -1,6 +1,7 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import type { Perfil, UsuarioLogado } from '@lagoa/shared';
 import { useSair, useUsuario } from '../api/hooks';
+import { SinoAvisos } from './Avisos';
 import { Carregando } from './ui';
 
 const ROTULO_PERFIL: Record<Perfil, string> = {
@@ -56,8 +57,9 @@ export function Layout() {
               </span>
             </span>
           </NavLink>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <Identificacao usuario={usuario} />
+            <SinoAvisos />
             <button
               onClick={() => sair.mutate()}
               className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
@@ -94,7 +96,7 @@ export function Layout() {
 
 function Identificacao({ usuario }: { usuario: UsuarioLogado }) {
   return (
-    <div className="max-w-36 text-right leading-tight sm:max-w-none">
+    <div className="max-w-32 min-w-0 text-right leading-tight sm:max-w-none">
       <p className="truncate text-sm font-medium text-slate-800">
         {usuario.nome}
       </p>

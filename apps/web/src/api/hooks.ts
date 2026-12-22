@@ -7,6 +7,7 @@ import {
 import type {
   AcaoPauta,
   Antecedencia,
+  Avisos,
   CriarPautaInput,
   LoginInput,
   RelatorioMensal,
@@ -24,6 +25,7 @@ export const chaves = {
   secretarias: ['secretarias'] as const,
   relatorio: (mes: string) => ['relatorio', mes] as const,
   antecedencia: (data: string) => ['antecedencia', data] as const,
+  avisos: ['avisos'] as const,
 };
 
 // ---------- Sessão ----------
@@ -178,5 +180,32 @@ export function useRelatorio(mes: string) {
   return useQuery({
     queryKey: chaves.relatorio(mes),
     queryFn: () => api<RelatorioMensal>(`/relatorios/mensal?mes=${mes}`),
+  });
+}
+
+// ---------- Avisos ----------
+
+// Pergunta a cada minuto e sempre que a pessoa volta à aba. Com cerca de 20
+// usuários, isso basta; conexão em tempo real seria exagero.
+export function useAvisos() {
+  return useQuery({
+    queryKey: chaves.avisos,
+    queryFn: () => api<Avisos>('/avisos'),
+    refetchInterval: 60_000,
+    staleTime: 0,
+  });
+}
+
+export function useMarcarAvisosVistos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ate: string) =>
+      api<void>('/avisos/vistos', { method: 'POST', body: { ate } }),
+    // Zera só o contador: os itens continuam destacados enquanto o painel
+    // está aberto, para a pessoa ver quais eram novos.
+    onSuccess: () =>
+      qc.setQueryData<Avisos>(chaves.avisos, (atual) =>
+        atual ? { ...atual, naoLidos: 0 } : atual,
+      ),
   });
 }
